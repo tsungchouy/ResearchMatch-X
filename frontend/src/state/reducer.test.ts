@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { presetProfile, sampleCandidates } from '../fixtures/demo'
 import type { EmailDraft, Profile, SearchJob } from '../types/api'
-import { initialState, reducer, type Action, type AppState } from './reducer'
+import { draftJobAvailable, initialState, jobIdFor, reducer, SAVED_JOB_ID, type Action, type AppState } from './reducer'
 
 function run(state: AppState, ...actions: Action[]): AppState {
   return actions.reduce(reducer, state)
@@ -45,7 +45,7 @@ function withDraft(): AppState {
     base,
     { type: 'SEARCH_UPDATED', jobId: 'job-1', job: result },
     { type: 'SELECT_CANDIDATE', candidateId, jobId: 'job-1' },
-    { type: 'SET_OUTREACH', patch: { selectedExperienceIds: ['demo-exp-hci-1'], onlySelectedConfirmed: true } },
+    { type: 'SET_OUTREACH', patch: { selectedExperienceIds: ['demo-exp-hci-1'] } },
     { type: 'DRAFT_START', key: 'k1' },
     { type: 'DRAFT_SUCCESS', key: 'k1', draft: draft(candidateId) },
   )
@@ -186,10 +186,87 @@ describe('draft protection', () => {
     expect(run(state, { type: 'SELECT_CANDIDATE', candidateId: other, jobId }).draft.email).toBeNull()
   })
 
-  it('education-only and experience selection are mutually exclusive', () => {
-    const state = run(withDraft(), { type: 'SET_OUTREACH', patch: { educationOnly: true } })
-    expect(state.outreach.selectedExperienceIds).toEqual([])
-    const back = run(state, { type: 'SET_OUTREACH', patch: { selectedExperienceIds: ['demo-exp-hci-2'] } })
-    expect(back.outreach.educationOnly).toBe(false)
+  it('a new draft resets the authenticity review', () => {
+    const reviewed = run(withDraft(), { type: 'SET_REVIEW_ITEM', item: 'motivation', checked: true })
+    expect(reviewed.outreach.review.motivation).toBe(true)
+    const again = run(reviewed, { type: 'DRAFT_START', key: 'k4' }, { type: 'DRAFT_SUCCESS', key: 'k4', draft: draft(reviewed.selection!.candidateId) })
+    expect(again.outreach.review).toEqual({})
+  })
+})
+
+describe('research preparation', () => {
+  it('marking a paper as read also marks it to discuss; un-discussing clears the read mark', () => {
+    const read = run(withDraft(), { type: 'TOGGLE_OUTREACH_ID', list: 'readIds', id: 'pub-1', on: true })
+    expect(read.outreach.discussIds).toContain('pub-1')
+    const cleared = run(read, { type: 'TOGGLE_OUTREACH_ID', list: 'discussIds', id: 'pub-1', on: false })
+    expect(cleared.outreach.readIds).not.toContain('pub-1')
+  })
+
+  it('motivation notes mark an existing draft stale but keep its text', () => {
+    const state = run(withDraft(), { type: 'SET_MOTIVATION', patch: { interest: 'Accessible charts for screen readers' } })
+    expect(state.outreach.motivation.interest).toBe('Accessible charts for screen readers')
+    expect(state.draft.stale).toBe(true)
+    expect(state.draft.body).toBe('Body text')
+  })
+})
+
+describe('jobIdFor', () => {
+  it('returns the job that still contains the candidate, not a saved-only fallback', () => {
+    const state = withDraft()
+    const candidate = state.search!.job!.candidates[0]
+    expect(jobIdFor(state, candidate.id)).toBe(state.search!.job!.id)
+    expect(draftJobAvailable(jobIdFor(state, candidate.id)!)).toBe(true)
+
+    const savedOnly: AppState = {
+      ...state,
+      search: {
+        ...state.search!,
+        job: { ...state.search!.job!, candidates: state.search!.job!.candidates.filter((cand) => cand.id !== candidate.id) },
+      },
+      saved: [candidate],
+    }
+    expect(jobIdFor(savedOnly, candidate.id)).toBeNull()
+    expect(draftJobAvailable(SAVED_JOB_ID)).toBe(false)
+  })
+})
+
+describe('saved and compared researchers', () => {
+  it('saved researchers survive a new search; comparison is limited to three', () => {
+    const state = withDraft()
+    const [a, b, c, d] = [...state.search!.job!.candidates, ...state.search!.job!.candidates].map((cand, index) => ({ ...cand, id: `${cand.id}-${index}` }))
+    let next = run(state, { type: 'TOGGLE_SAVED', candidate: a })
+    for (const cand of [a, b, c, d]) next = run(next, { type: 'TOGGLE_COMPARE', candidateId: cand.id })
+    expect(next.compareIds).toEqual([a.id, b.id, c.id])
+
+    const searched = run(next, { type: 'SEARCH_STARTED', jobId: 'job-2', profileId: 'prof-1', profileVersion: 1, mode: 'live' })
+    expect(searched.saved.map((cand) => cand.id)).toEqual([a.id])
+    expect(searched.compareIds).toEqual([a.id])
+    expect(searched.selection).toBeNull()
+  })
+
+  it('dismissing a researcher removes them from the comparison', () => {
+    const state = withDraft()
+    const id = state.search!.job!.candidates[0].id
+    const next = run(state, { type: 'TOGGLE_COMPARE', candidateId: id }, { type: 'DISMISS_CANDIDATE', candidateId: id })
+    expect(next.compareIds).toEqual([])
+  })
+})
+
+describe('profile provenance', () => {
+  it('labels resume details, accepted AI suggestions and the student’s own edits', () => {
+    const profile = presetProfile('alex', 'p-alex')
+    const state = run(initialState('s'), { type: 'RESET_SESSION', sessionId: 't', mode: 'demo', preset: 'alex', profile })
+    expect(state.profileMeta.fields.name).toBe('resume')
+    expect(state.profileMeta.skills.python).toBe('resume')
+
+    const accepted = run(state, { type: 'ACCEPT_SUGGESTED_INTEREST', term: 'LLM evaluation' })
+    expect(accepted.profileDraft?.preferences.interests).toContain('LLM evaluation')
+    expect(accepted.profileMeta.interests['llm evaluation']).toBe('ai')
+
+    const edited = run(accepted, { type: 'EDIT_PROFILE', profile: { ...accepted.profileDraft!, major: 'Statistics', skills: [...accepted.profileDraft!.skills, 'Julia'] } })
+    expect(edited.profileMeta.fields.major).toBe('student')
+    expect(edited.profileMeta.fields.name).toBe('resume')
+    expect(edited.profileMeta.skills.julia).toBe('student')
+    expect(edited.profileMeta.interests['llm evaluation']).toBe('ai')
   })
 })

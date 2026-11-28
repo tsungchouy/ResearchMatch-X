@@ -98,7 +98,7 @@ class Store:
         if job is None:
             raise AppError(
                 "JOB_NOT_FOUND",
-                "This search is no longer available. Start over to search again.",
+                "This search is no longer available. Run Discover again if you need AI draft help. Local writing tools still work on text you’ve already written.",
                 status=404,
             )
         return job

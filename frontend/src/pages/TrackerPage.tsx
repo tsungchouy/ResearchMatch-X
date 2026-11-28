@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { usePageHeading } from '../app/usePageHeading'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { InlineAlert } from '../components/InlineAlert'
+import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../components/Toast'
 import { TrackerItem } from '../components/TrackerItem'
 import { useApp } from '../state/context'
@@ -46,12 +47,19 @@ export function TrackerPage() {
 
   return (
     <div className="page">
-      <header className="page-header">
-        <h1 ref={headingRef} tabIndex={-1} className="page-title">
-          Outreach tracker
-        </h1>
-        <p className="page-subtitle">Saved in this browser.</p>
-      </header>
+      <PageHeader
+        eyebrow="Outreach workspace"
+        title="Outreach tracker"
+        headingRef={headingRef}
+        lede="Emails you saved after review, with their status and follow-up dates. Stored only in this browser. Nothing here is sent."
+        actions={
+          state.selection ? (
+            <Link to="/outreach" className="btn btn-secondary">
+              Back to workspace
+            </Link>
+          ) : undefined
+        }
+      />
 
       {!persisted && (
         <InlineAlert tone="warning" title="Changes aren’t being saved.">
@@ -60,10 +68,11 @@ export function TrackerPage() {
       )}
 
       {records.length === 0 ? (
-        <div className="empty-state">
-          <h2 className="empty-state__title">Nothing tracked yet.</h2>
-          <Link className="btn btn-secondary" to={state.selection ? '/outreach' : '/profile'}>
-            {state.selection ? 'Back to outreach' : 'Go to profile'}
+        <div className="empty card card--pad">
+          <h2 className="section-title">Nothing tracked yet.</h2>
+          <p className="muted">After you review an email in the Outreach Workspace, you can save it here to keep track of replies.</p>
+          <Link className="btn btn-secondary" to="/outreach">
+            Go to Outreach Workspace
           </Link>
         </div>
       ) : (

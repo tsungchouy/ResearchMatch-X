@@ -1,8 +1,8 @@
-import type { Profile, SearchJob } from '../types/api'
+import type { Candidate, Profile, SearchJob } from '../types/api'
 import { initialState, type AppState } from './reducer'
 
-export const SESSION_STORAGE_KEY = 'researchmatch.session.v1'
-const VERSION = 1
+export const SESSION_STORAGE_KEY = 'researchmatch.session.v2'
+const VERSION = 2
 
 type JsonObject = Record<string, unknown>
 
@@ -30,6 +30,17 @@ function isProfile(value: unknown): value is Profile {
   )
 }
 
+function isCandidate(candidate: unknown): candidate is Candidate {
+  return (
+    isObject(candidate) &&
+    typeof candidate.id === 'string' &&
+    typeof candidate.name === 'string' &&
+    Array.isArray(candidate.fitReasons) &&
+    Array.isArray(candidate.unknowns) &&
+    Array.isArray(candidate.sources)
+  )
+}
+
 function isSearchJob(value: unknown): value is SearchJob {
   if (!isObject(value) || !Array.isArray(value.schools) || !Array.isArray(value.candidates)) return false
   return (
@@ -37,15 +48,12 @@ function isSearchJob(value: unknown): value is SearchJob {
     typeof value.status === 'string' &&
     typeof value.profileId === 'string' &&
     typeof value.profileVersion === 'number' &&
-    value.candidates.every(
-      (candidate) =>
-        isObject(candidate) &&
-        typeof candidate.id === 'string' &&
-        Array.isArray(candidate.fitReasons) &&
-        Array.isArray(candidate.unknowns) &&
-        Array.isArray(candidate.sources),
-    )
+    value.candidates.every(isCandidate)
   )
+}
+
+function isMotivation(value: unknown): boolean {
+  return isObject(value) && ['interest', 'connection', 'contribute', 'question'].every((name) => typeof value[name] === 'string')
 }
 
 function isStoredState(value: unknown): value is AppState {
@@ -72,8 +80,15 @@ function isStoredState(value: unknown): value is AppState {
     typeof value.resume.text === 'string' &&
     isStringArray(value.dismissedIds) &&
     isStringArray(value.openedSourceIds) &&
+    isStringArray(value.compareIds) &&
+    Array.isArray(value.saved) &&
+    value.saved.every(isCandidate) &&
+    isObject(value.profileMeta) &&
+    isObject(value.priorities) &&
     isStringArray(value.outreach.selectedExperienceIds) &&
-    typeof value.outreach.userRequest === 'string' &&
+    isStringArray(value.outreach.discussIds) &&
+    isStringArray(value.outreach.readIds) &&
+    isMotivation(value.outreach.motivation) &&
     typeof value.outreach.signatureName === 'string' &&
     typeof value.outreach.availability === 'string' &&
     typeof value.draft.subject === 'string' &&
@@ -105,7 +120,9 @@ export function loadSession(): AppState | null {
 export function saveSession(state: AppState): void {
   if (typeof window === 'undefined') return
   try {
-    const hasWork = Boolean(state.profileDraft || state.resume.text.trim() || state.search || state.draft.email || state.mode === 'demo')
+    const hasWork = Boolean(
+      state.profileDraft || state.resume.text.trim() || state.search || state.draft.email || state.saved.length || state.mode === 'demo',
+    )
     if (!hasWork) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY)
       return

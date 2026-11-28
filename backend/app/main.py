@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import Settings, get_settings
 from .errors import AppError
-from .routes import draft, profile, search
+from .routes import assist, draft, profile, search
 from .schemas import Health
 from .store import Store
 
@@ -86,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(profile.router)
     app.include_router(search.router)
     app.include_router(draft.router)
+    app.include_router(assist.router)
 
     if FRONTEND_DIST.is_dir():
         app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")

@@ -264,6 +264,14 @@ def _draft_payload(profile, job, **overrides):
         "signatureName": "",
         "availability": "June–August 2027",
         "reviewConfirmed": True,
+        "motivation": {
+            "interest": "How screen-reader users navigate long documents.",
+            "connection": "My notes prototype ran into the same problem.",
+            "contribute": "",
+            "question": "Do undergraduates join the summer studies?",
+        },
+        "discussTitles": ["Navigating long documents without sight", "Made-up title"],
+        "readTitles": [],
     }
     payload.update(overrides)
     return payload
@@ -293,6 +301,44 @@ def test_draft_generation_and_guards(client):
     assert edu_only.status_code == 200
     missing = client.post("/api/draft", json=_draft_payload(profile, job, candidateId="cand-x"), headers=headers)
     assert missing.json()["error"]["code"] == "CANDIDATE_NOT_FOUND"
+
+
+def test_draft_requires_the_students_own_motivation(client, gateway):
+    headers = new_session()
+    profile, job = _completed_job(client, headers)
+    empty = {"interest": "  ", "connection": "", "contribute": "", "question": ""}
+    response = client.post("/api/draft", json=_draft_payload(profile, job, motivation=empty), headers=headers)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "MOTIVATION_REQUIRED"
+
+    ok = client.post("/api/draft", json=_draft_payload(profile, job), headers=headers)
+    assert ok.status_code == 200
+    sent = gateway.draft_inputs[-1]
+    assert "How screen-reader users navigate long documents." in sent
+    assert "Navigating long documents without sight" in sent
+    assert "Made-up title" not in sent
+
+
+def test_assist_returns_only_spans_from_the_students_text(client):
+    headers = new_session()
+    body = "Dear Professor Rivera,\n\nI am writing to you today about next summer."
+    response = client.post("/api/assist", json={"action": "concise", "subject": "Hi", "body": body}, headers=headers)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    originals = [s["original"] for s in data["suggestions"]]
+    assert originals == ["I am writing to you today", "next summer"]
+    assert data["suggestions"][1]["replacement"] is None
+    assert data["summary"]
+
+    bad = client.post("/api/assist", json={"action": "rewrite", "body": body}, headers=headers)
+    assert bad.status_code == 422
+
+
+def test_extraction_keeps_suggested_interests_separate(client):
+    response = client.post("/api/profile/extract", data={"text": RESUME_TEXT}, headers=new_session())
+    profile = response.json()
+    assert profile["suggestedInterests"] == ["Accessibility", "Interview methods"]
+    assert profile["preferences"]["interests"] == []
 
 
 def test_draft_rejects_old_profile_version(client):

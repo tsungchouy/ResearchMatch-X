@@ -1,38 +1,47 @@
 # ResearchMatch
 
-A course prototype (CMU 05-318/518, Human-AI Interaction) that helps an undergraduate go from a resume to a reviewed, editable outreach email for a research lab:
+A course prototype (CMU 05-318/518, Human-AI Interaction) that helps an undergraduate go from a resume to an informed research outreach decision:
 
-**resume → editable profile → preferences → sourced matches → evidence review → editable email**
+**research profile → discover researchers → explore & compare → prepare outreach (student-written email)**
+
+This is a **research discovery workspace**, not an AI email generator. Recommendations stay source-backed; recruitment uncertainty stays visible; a human review gate comes before the outreach workspace; the app never sends mail.
 
 Two modes, always labeled in the header:
 
 - **Demo · Sample data** — works with no API key. Uses clearly fictional people, labs and sources (every source says "Sample source — not a live university page"). No resume is analyzed and no live search runs.
 - **Live** — the backend calls the OpenAI Responses API with the built-in `web_search` tool, restricted to one university domain per search (CMU `cmu.edu`, Stanford `stanford.edu`, UW `washington.edu`). If Live is not configured or fails, the UI says so; it never falls back to sample data silently.
 
-The app never sends email or guesses professor addresses. The current workflow is saved in this browser so refreshes keep the profile, matches, selections and draft. Uploaded PDF bytes are not saved; pasted text is stored locally with the workflow. The backend keeps session data only in memory.
+The app never sends email or guesses professor addresses. The current workflow is saved in this browser so refreshes keep the profile, results, saved researchers, compare set and outreach notes. Uploaded PDF bytes are not saved; pasted text is stored locally with the workflow. The backend keeps session data only in memory.
 
-## Light blue workspace
+## Human-centered experience (Phase 2)
 
-The frontend uses a light blue canvas, white content surfaces and dark text, including when the operating system uses dark mode. On desktop, compact matches sit beside a persistent evidence inspector; smaller screens use a full-width review dialog. Citations open the corresponding source summary, while the Overview and Sources tabs separate the decision summary from supporting detail.
+- **Navigation:** Discover, Saved Researchers, Outreach Workspace, My Research Profile — plus a journey strip (Research profile → Discover → Explore & compare → Prepare outreach). State is preserved when switching pages.
+- **Profile provenance:** labels distinguish resume-extracted, AI-suggested (accepted by you), and student-edited fields. Primary CTA: **Discover researchers**.
+- **Discover:** curated cards with expandable explanations; no match percentage. Refine only reorders by interest / skills / student-involvement priorities.
+- **Researcher profile (A–G):** overview, why-you, research & publications, student involvement (never assumes co-authors are students; empty copy is exact), AI-suggested contributions, recruitment status (four values only), sources & evidence.
+- **Compare:** 2–3 researchers side by side; never declares a winner.
+- **Outreach workspace:** (1) research prep, (2) motivation in the student’s own words, (3) guided writing with targeted assist actions — full draft only via an explicit secondary control that uses those notes, (4) authenticity checklist. No AI-text detector, no authenticity %, no auto-send, no mass outreach.
 
-Preparing outreach opens an explicit review step before continuing to the draft. Profile experience editors, optional preferences and evidence explanations expand on request. Existing Live/Demo adapters, source validation, draft protection and browser storage remain in place.
+Visual direction: light academic canvas (`#F7F7F4`), ink / navy / teal accents, Newsreader (serif) headings and Geist body, glass only on chrome (nav, toolbar, trays, dialogs) with CSS fallbacks and reduced-motion support. See [FEEDBACK_RESPONSE.md](FEEDBACK_RESPONSE.md) and [DEMO_GUIDE.md](DEMO_GUIDE.md).
 
-See [design rationale and scope](docs/frontend-redesign.md) and [AI-assisted implementation briefs](docs/frontend-prompts.md). No external application code or design assets were copied for this refresh.
+Existing Live/Demo adapters, source validation, draft protection and browser storage remain in place. Older notes in [docs/frontend-redesign.md](docs/frontend-redesign.md) describe a prior light-blue layout; the Phase 2 UI above is current.
 
 ## Repository layout
 
 ```
 backend/            FastAPI app (Python)
-  app/              routes, services (OpenAI gateway, profile, search, matching, draft), in-memory store
+  app/              routes, services (OpenAI gateway, profile, search, matching, draft, assist), in-memory store
   tests/            pytest suite, OpenAI response stub + stub server for e2e
 frontend/           React + TypeScript + Vite (plain CSS tokens, no UI framework)
   src/              pages, components, state (Context + useReducer), live/demo service adapters
   tests/e2e/        Playwright specs
+FEEDBACK_RESPONSE.md
+DEMO_GUIDE.md
 ```
 
 ## Requirements
 
-This frontend refresh was verified with **Node 24.19.0** and **Python 3.12.14** on macOS. The current React Router dependency requires **Node ≥ 22.22.0**; use Node 24 LTS. Backend requirements specify Python ≥ 3.11. Scanned PDFs use Tesseract when it is installed (recommended for English resumes), with bundled RapidOCR models as a fallback.
+Verified with **Node 24.19.0** and **Python 3.12.14** on macOS. The current React Router dependency requires **Node ≥ 22.22.0**; use Node 24 LTS. Backend requirements specify Python ≥ 3.11. Scanned PDFs use Tesseract when it is installed (recommended for English resumes), with bundled RapidOCR models as a fallback.
 
 ## Install from a clean directory
 
@@ -90,11 +99,13 @@ Frontend: `API_PROXY_TARGET` (dev server only) proxies `/api` somewhere other th
 
 ## Using Demo mode
 
-1. On the Profile page choose **Try a sample profile**, then one of the HCI, Machine learning or Robotics samples.
-2. Edit anything, tick "I have reviewed my background and preferences.", then **Find research matches**.
-3. Filter matches, choose **Review match** to inspect the reasons and sources, then **Prepare outreach**. Tick the review checkbox and choose **Continue to draft**.
-4. Pick which experiences the email may use, confirm, **Generate draft**, edit, then **Copy email** or **Download .txt**.
-5. Optionally choose **Save to tracker**, then open **Tracker** in the navigation to record status, dates and notes.
+For a scripted student walkthrough, use [DEMO_GUIDE.md](DEMO_GUIDE.md). Short version:
+
+1. On **My Research Profile**, choose a sample student (start with **Alex · Statistics & ML**).
+2. Edit anything, tick "I have reviewed my background and preferences.", then **Discover researchers**.
+3. Open profiles, save / compare researchers, then **Prepare outreach** (human review gate).
+4. Complete research prep → own-words motivation → write (assist tools; optional draft from notes) → authenticity review.
+5. **Copy email**, **Download .txt**, or **Save to tracker**. Open the tracker from Outreach Workspace when needed.
 
 ## Outreach tracker
 
@@ -105,17 +116,17 @@ Frontend: `API_PROXY_TARGET` (dev server only) proxies `/api` somewhere other th
 - Records are stored **only in this browser's localStorage** (`researchmatch.tracker.v1`), including the email text. Nothing is sent to the backend. **Start over** does not clear them; use **Remove** or **Clear tracker**. **Download CSV** exports the list (cells starting with `=`, `+`, `-` or `@` are escaped so spreadsheets don't run them).
 - If the browser refuses to store data (some private modes), the page says changes aren't being saved.
 
-The active workflow is stored separately in localStorage (`researchmatch.session.v1`). **Start over** clears it. Uploaded PDF files must be selected again if the page is refreshed before extraction.
+The active workflow is stored separately in localStorage (`researchmatch.session.v2`). **Start over** clears it. Uploaded PDF files must be selected again if the page is refreshed before extraction.
 
 ## Testing Live
 
 1. Put a real key and a web-search-capable model in `backend/.env`, restart uvicorn and check `curl localhost:8000/api/health` shows `"liveConfigured":true`.
 2. In the app, upload a text-based or scanned PDF resume (≤ 5 MB, ≤ 10 pages) or paste ≥ 100 characters of background.
 3. Review the extracted profile (the name field is never sent to search), add interests, confirm and search.
-4. For each match, open the source links and check by hand that the person, university and recruitment statement are really on the page.
-5. Generate and edit a draft.
+4. For each researcher, open the source links and check by hand that the person, university and recruitment statement are really on the page.
+5. In Outreach Workspace, write your own motivation before using draft help; edit any draft before copying.
 
-How Live search works: each school is searched separately with `tool_choice="required"` and `allowed_domains=[domain]`. A second, tool-free call organizes the results into strict JSON that may only reference retrieved sources by id. The backend then drops any URL whose host is not the domain or a subdomain of it (so `cmu.edu.example.com` is rejected), drops candidates without sourced reasons, forces recruitment to `unknown` when there is no direct evidence, de-duplicates and keeps at most five. Source summaries are paraphrases, not verified quotes.
+How Live search works: each school is searched separately with `tool_choice="required"` and `allowed_domains=[domain]`. A second, tool-free call organizes the results into strict JSON that may only reference retrieved sources by id. The backend then drops any URL whose host is not the domain or a subdomain of it (so `cmu.edu.example.com` is rejected), drops candidates without sourced reasons, forces recruitment to `unknown` when there is no direct evidence, de-duplicates and keeps at most five. Source summaries are paraphrases, not verified quotes. Publications and student-involvement claims likewise require retrieved sources; unsourced student evidence is dropped.
 
 ## Tests
 
@@ -126,7 +137,7 @@ python -m pytest -q
 # Frontend (from frontend/)
 npm run lint
 npm run build          # includes tsc type checking
-npm test               # vitest reducer tests
+npm test               # vitest
 npx playwright install chromium   # first time only
 npm run test:e2e       # Playwright
 # Or use an installed Google Chrome:
@@ -135,23 +146,23 @@ PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run test:e2e
 
 `npm run test:e2e` starts everything it needs: a backend with **no** key on :8000 with Vite on :5173, and a second backend on :8001 whose OpenAI SDK points at a local stub (`backend/tests/stub_openai_server.py`, :8765) with Vite on :5174. The e2e config expects the backend virtualenv at `backend/.venv`. If servers are already running on those ports they are reused outside CI.
 
-The spec suggested `tests/e2e/` at the repo root; the specs live in `frontend/tests/e2e/` so they resolve the frontend's `node_modules`.
+The specs live in `frontend/tests/e2e/` so they resolve the frontend's `node_modules`.
 
-### Results on 2026-10-18
+### Results (Phase 2 verification)
 
 | Suite | Result |
 | --- | --- |
-| Backend pytest | 28 passed (URL domain rules, sources must exist, missing recruitment evidence → unknown, session isolation, profile version mismatch rejects drafts, idempotent job creation, partial/failed/cancel/retry, PDF validation and OCR fallback, OpenAI gateway request/response shape via a mock transport) |
+| Backend pytest | 35 passed (URL/domain rules, sourced publications & student evidence, contribution checks, draft requires student motivation, assist returns only spans from the student’s text, session/profile guards, partial/failed/cancel/retry, PDF/OCR, gateway shape via mock transport) |
 | Frontend lint (oxlint) | clean |
-| TypeScript + Vite build | clean |
-| Vitest | 25 passed (invalidation chain, late responses ignored, mode switch reset, draft edit protection; tracker save/update rules, follow-up logic, storage parsing that skips invalid or unsafe entries, CSV escaping) |
-| Playwright | 17 passed (full Demo flow without a key; Live-not-configured message; mobile upload input, drawer and email editing at 390×844; clipboard failure; partial failure + retry via test adapter; draft failure keeps input; cancel; validation focus; route guards and refresh; Live wiring against the OpenAI stub including partial failure; tracker save → status → reload → CSV → remove; Start over keeps the tracker; tracker at 360 px; forced light appearance with a dark OS preference, citation navigation, review confirmation and 320 px reflow) |
+| TypeScript + Vite build | clean (chunk-size warning: main JS ~647 kB) |
+| Vitest | 36 passed (reducer/session/tracker + writing helpers) |
+| Playwright | 19 passed (Alex full journey without a key; draft/motivation gates; clipboard/draft failure honesty; partial failure + retry; cancel; profile edit / saved survival; validation focus; route guards + refresh; Live not configured; Live wiring against the OpenAI stub; mobile tab bar + upload validation; tracker save → status → reload; Start over keeps tracker; light theme under dark OS preference, screenshots, 320 px reflow, reduced motion) |
 
-The refreshed matches, profile and outreach pages were visually checked at 1440 px; mobile evidence review was checked at 390×844, and the automated suite checks horizontal overflow at 320 px. See [desktop and mobile screenshots](docs/frontend-redesign.md#screenshots).
+Desktop and mobile screens were captured by the appearance e2e suite under `frontend/test-results/`. No professor validation study was run for this redesign.
 
 ## Baseline Live verification
 
-The following real-provider checks were recorded by the existing project before this frontend refresh. This refresh reverified Live wiring against the local OpenAI stub; it did not repeat real-provider accuracy checks.
+The following real-provider checks were recorded by the existing project before Phase 2. Phase 2 reverified Live wiring against the local OpenAI stub; it did not repeat real-provider accuracy checks.
 
 - **Verified: text and scanned PDF extraction with `gpt-5-mini`.** On 2026-10-18 a real one-page resume was parsed locally and sent through the OpenAI Responses API. The structured profile preserved its education, majors/minor, six named experiences and quantitative achievements. A generated image-only PDF also passed local OCR.
 - **Verified: real `web_search` and complete Live flow.** A CMU-only smoke test returned three sourced matches, including Haiyi Zhu, BIG Lab and CARE Lab, and generated an editable outreach draft. The cited CMU pages were opened manually and supported the displayed research-fit claims. Recruiting remained `unknown` because no cited page clearly stated a current undergraduate opening.
@@ -163,6 +174,12 @@ The following real-provider checks were recorded by the existing project before 
 - Only three universities, at most three candidates per school and five overall.
 - Recruitment status reflects what a page says at retrieval time; it can be stale.
 - No login, server-side persistence, cross-device sync, or email sending — by design for this prototype.
+- Liquid glass is CSS `backdrop-filter` with solid fallbacks — not optical refraction.
+- Demo writing checks (generic language, references, structure) are rule-based; Live assist uses the model but still only suggests spans already present in the student’s text.
+- Draft-from-notes needs a researcher still present in a current search job. Saved-only researchers get a clear message, Discover link, and full local outline/checks; Live AI draft is blocked until Discover is run again.
+- Main frontend bundle may still exceed 500 kB minified after route code-splitting (build warning).
+- No user evaluation or professor validation of this design was performed.
+- Phase 2 Live wiring is verified against the local OpenAI stub. A real-provider CMU-only smoke was not re-run for the new publication / student-evidence / assist schemas in this pass.
 
 ## Deployment
 

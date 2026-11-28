@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 interface ChipInputProps {
   id: string
@@ -12,10 +12,12 @@ interface ChipInputProps {
   hint?: string
   error?: string | null
   placeholder?: string
+  /** Optional marker shown inside each chip, e.g. where the value came from. */
+  chipNote?: (value: string) => ReactNode
 }
 
 /** Removable text chips with an input; Enter or the Add button adds the typed value. */
-export function ChipInput({ id, label, values, onChange, max, minLength = 1, maxLength = 80, hint, error, placeholder }: ChipInputProps) {
+export function ChipInput({ id, label, values, onChange, max, minLength = 1, maxLength = 80, hint, error, placeholder, chipNote }: ChipInputProps) {
   const [draft, setDraft] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
   const hintId = useId()
@@ -68,6 +70,7 @@ export function ChipInput({ id, label, values, onChange, max, minLength = 1, max
         <ul className="chips" aria-label={`${label} added`}>
           {values.map((value) => (
             <li key={value} className="chip">
+              {chipNote?.(value)}
               <span className="chip__text">{value}</span>
               <button
                 type="button"

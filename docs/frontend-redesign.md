@@ -1,43 +1,22 @@
-# Light blue workspace
+# Frontend design notes
 
-This refresh builds on ResearchMatch-X at `2ab7f6e46efe9720e07d62802b2ac985d228c8f3`. It implements the approved blue workspace direction while retaining the existing backend, adapters, matching semantics and persistence format.
+Phase 2 replaced the earlier “light blue matches workspace” with a research discovery journey. Treat this file as historical context for the 2026-10 refresh; the current product is documented in the root [README.md](../README.md), [FEEDBACK_RESPONSE.md](../FEEDBACK_RESPONSE.md), and [DEMO_GUIDE.md](../DEMO_GUIDE.md).
 
-## Design decisions
+## Current direction (Phase 2)
 
-- Fix the app to a light color scheme: pale blue canvas, white surfaces and dark text, even with a dark OS preference. Native form controls also use the light scheme.
-- Use a consistent sans-serif type hierarchy, with whitespace and common text edges instead of repeated paragraphs and large status blocks.
-- Keep compact candidate cards beside a non-modal evidence inspector at widths of 1100px and above. On smaller screens, reuse the same review content in the existing full-screen dialog, with Escape and focus restoration.
-- Keep research fit separate from recruitment status. Put extended explanations and unknowns behind disclosure controls without hiding the recruitment label itself.
-- Make each citation switch to Sources, highlight its corresponding entry and move keyboard focus there. Reading an AI summary does not mark a source as opened; only opening its actual external link does.
-- Use one explicit review step before the selected candidate enters the existing outreach flow. Changing candidates remounts the review content and resets confirmation.
-- Collapse experience editing and optional preferences. Retain the existing form fields, validation, draft overwrite protection, error recovery, exports and tracker operations.
+- Journey: Research profile → Discover → Explore & compare → Prepare outreach.
+- Visual system: academic canvas `#F7F7F4`, navy/teal accents, Newsreader headings + Geist body; glass only on chrome with CSS fallbacks.
+- Outreach is student-authored; AI assist is span-level; full draft-from-notes is secondary and requires a current search job.
+- No match percentages, no winner on compare, no email send, no authenticity detector.
 
-## References and attribution
+## Earlier refresh (kept for attribution)
 
-The team supplied StudyConnect coursework as a visual reference. The relevant principles were content-first hierarchy, generous spacing, consistent controls, common regions, alignment and progressive disclosure. The cool neutral text/surface palette informed this implementation; its accent was adapted to blue. No StudyConnect graphics or components were imported.
-
-External interaction references:
-
-- [Carbon button guidelines](https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines): action labels, restrained emphasis and action grouping.
-- [NN/g progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/): show supporting detail when requested.
-- [Linear Peek](https://linear.app/docs/peek): retain list context during inspection.
-
-No third-party application code was copied and no dependencies were added. Implementation used Codex assistance; user briefs are recorded in [frontend-prompts.md](frontend-prompts.md). Existing application prompts remain in the backend service source files and were not changed by this refresh.
-
-## Scope and verification
-
-Existing state and persistence behavior continues to be covered by Vitest. Playwright covers the full Demo flow, local-stub Live wiring, failure handling, citations, explicit review, edited drafts, tracker operations, mobile review and the forced light scheme under a dark OS preference. Local-stub tests do not establish real-model accuracy or current recruiting availability.
-
-Deferred work includes nationwide coverage, learned ranking, per-candidate working drafts, literal quotation extraction and source-page highlighting. These require separate product/data work.
+The October light-blue refresh built on ResearchMatch-X at `2ab7f6e46efe9720e07d62802b2ac985d228c8f3` and used StudyConnect coursework as a visual reference (hierarchy and spacing only; no imported assets). External references included Carbon button guidelines, NN/g progressive disclosure, and Linear Peek.
 
 ## Screenshots
 
-Actual Demo screens captured by the Playwright appearance check, with a dark OS preference. All people and labs shown are fictional sample data.
+Demo screens are captured by the Playwright appearance suite under `frontend/test-results/` (and optionally copied into `docs/screenshots/`). All people and labs in Demo mode are fictional sample data.
 
-### Desktop matches
+## Verification
 
-![Light blue matches workspace](screenshots/matches-desktop.png)
-
-### Mobile evidence review
-
-![Mobile evidence review](screenshots/review-mobile.png)
+Vitest covers reducer, session, tracker and writing helpers. Playwright covers the Alex Demo journey, Live stub wiring, failure honesty, tracker, mobile reflow and reduced motion. Local-stub Live tests do not establish real-model accuracy or current recruiting availability. Re-run a CMU-only Live smoke against a real key before trusting Live demo claims for publications / student evidence / assist.

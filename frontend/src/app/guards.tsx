@@ -1,36 +1,25 @@
+import { lazy } from 'react'
 import { Navigate } from 'react-router'
-import { MatchesPage } from '../pages/MatchesPage'
-import { OutreachPage } from '../pages/OutreachPage'
 import { useApp } from '../state/context'
+import { findCandidate } from '../state/reducer'
 
-export function RequireMatches() {
+const DiscoverPage = lazy(() => import('../pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage })))
+const OutreachPage = lazy(() => import('../pages/OutreachPage').then((m) => ({ default: m.OutreachPage })))
+const OutreachIndex = lazy(() => import('../pages/OutreachPage').then((m) => ({ default: m.OutreachIndex })))
+
+export function RequireDiscover() {
   const { state } = useApp()
   if (!state.confirmedProfile || !state.search) {
-    return <Navigate to="/profile" replace state={{ notice: 'Confirm your profile and start a search to see matches.' }} />
+    return <Navigate to="/profile" replace state={{ notice: 'Review your research profile and choose Discover researchers to see results.' }} />
   }
-  return <MatchesPage />
+  return <DiscoverPage />
 }
 
-export function RequireOutreach() {
+/** Without a chosen researcher the workspace shows the shortlist instead of redirecting away. */
+export function OutreachRoute() {
   const { state } = useApp()
   const selection = state.selection
-  const jobs = [state.search?.job, state.search?.previousJob].filter(Boolean)
-  const candidate = selection
-    ? jobs.find((job) => job!.id === selection.jobId)?.candidates.find((cand) => cand.id === selection.candidateId)
-    : undefined
-  if (!state.confirmedProfile || !selection || !candidate) {
-    const hasMatches = Boolean(state.confirmedProfile && state.search)
-    return (
-      <Navigate
-        to={hasMatches ? '/matches' : '/profile'}
-        replace
-        state={{
-          notice: hasMatches
-            ? 'Review a match and choose Prepare outreach first.'
-            : 'Confirm your profile and choose a match before preparing outreach.',
-        }}
-      />
-    )
-  }
+  const candidate = selection ? findCandidate(state, selection.candidateId) : undefined
+  if (!state.confirmedProfile || !selection || !candidate) return <OutreachIndex />
   return <OutreachPage key={candidate.id} candidate={candidate} />
 }

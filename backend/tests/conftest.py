@@ -14,6 +14,7 @@ from app.config import Settings, get_settings
 from app.deps import get_gateway
 from app.errors import AppError
 from app.main import create_app
+from app.services.assist import FeedbackOut
 from app.services.draft import DraftOut
 from app.services.matching import OrganizedSchool
 from app.services.openai_client import RetrievedSource, WebSearchResult
@@ -26,6 +27,17 @@ RESUME_TEXT = (
 )
 
 
+def no_extras() -> dict[str, Any]:
+    return {
+        "department": None,
+        "research_areas": [],
+        "homepage_ref": None,
+        "publications": [],
+        "student_evidence": [],
+        "contributions": [],
+    }
+
+
 def organized_for(experience_ids: list[str]) -> dict[str, Any]:
     exp = experience_ids[:1]
     return {
@@ -34,6 +46,51 @@ def organized_for(experience_ids: list[str]) -> dict[str, Any]:
                 "name": "Prof. Jordan Rivera",
                 "entity_type": "faculty",
                 "lab": "Accessible Computing Lab",
+                "department": "Human-Computer Interaction Institute",
+                "research_areas": ["Accessibility", "Screen readers", "  "],
+                "homepage_ref": "S1",
+                "publications": [
+                    {
+                        "title": "Navigating long documents without sight",
+                        "year": "2025",
+                        "authors": ["J. Rivera", "A. Student"],
+                        "venue": None,
+                        "relevance": "Relates to your screen-reader prototype.",
+                        "source_refs": ["S1"],
+                    },
+                    {
+                        "title": "Invented paper",
+                        "year": "recent",
+                        "authors": [],
+                        "venue": None,
+                        "relevance": "No source.",
+                        "source_refs": ["S99"],
+                    },
+                ],
+                "student_evidence": [
+                    {
+                        "kind": "undergraduate_project",
+                        "text": "The lab page lists two summer undergraduate projects.",
+                        "source_refs": ["S2"],
+                    },
+                    {"kind": "student_coauthored", "text": "Guessed student co-author.", "source_refs": []},
+                ],
+                "contributions": [
+                    {
+                        "area": "Prototype development",
+                        "text": "Your accessible notes prototype may relate to the lab's interface studies.",
+                        "experience_ids": exp + ["exp-invented"],
+                        "skills": [],
+                        "skills_to_develop": ["Statistics"],
+                    },
+                    {
+                        "area": "Unfounded",
+                        "text": "No basis in the profile.",
+                        "experience_ids": ["exp-invented"],
+                        "skills": ["Rust"],
+                        "skills_to_develop": [],
+                    },
+                ],
                 "research_summary": "Studies accessible interfaces for blind and low-vision people.",
                 "fit_level": "strong",
                 "fit_reasons": [
@@ -57,6 +114,7 @@ def organized_for(experience_ids: list[str]) -> dict[str, Any]:
                 ],
             },
             {
+                **no_extras(),
                 "name": "Dr. Sam Okafor",
                 "entity_type": "faculty",
                 "lab": None,
@@ -80,6 +138,7 @@ def organized_for(experience_ids: list[str]) -> dict[str, Any]:
                 "sources": [{"ref": "S3", "title": "", "summary": "Bio.", "published_at": "sometime"}],
             },
             {
+                **no_extras(),
                 "name": "Unsourced Person",
                 "entity_type": "faculty",
                 "lab": None,
@@ -109,6 +168,7 @@ class FakeGateway:
     calls: list[str] = field(default_factory=list)
     search_inputs: list[str] = field(default_factory=list)
     experience_ids: list[str] = field(default_factory=list)
+    draft_inputs: list[str] = field(default_factory=list)
 
     async def structured(self, *, instructions: str, input: str, model, name: str):
         self.calls.append(name)
@@ -123,12 +183,23 @@ class FakeGateway:
                     {"title": "Research assistant, HCI lab", "description": "Interview studies."},
                     {"title": "Accessible notes prototype", "description": "Screen-reader friendly app."},
                 ],
+                suggested_interests=["Accessibility", " accessibility ", "Interview methods", "x"],
             )
         if model is OrganizedSchool:
             ids = [line.split("id=")[1].split(" ")[0] for line in input.splitlines() if "id=" in line]
             return OrganizedSchool.model_validate(organized_for(ids))
         if model is DraftOut:
+            self.draft_inputs.append(input)
             return DraftOut(subject="Undergraduate research inquiry", body="Dear Professor Rivera,\n\nHello. Contact me at a@b.com.")
+        if model is FeedbackOut:
+            return FeedbackOut(
+                summary="Two sentences could be tighter.",
+                suggestions=[
+                    {"original": "I am writing to you today", "replacement": "I am writing", "reason": "Shorter."},
+                    {"original": "Not in the email", "replacement": "x", "reason": "Hallucinated span."},
+                    {"original": "next summer", "replacement": "write me at a@b.com", "reason": "Adds contact."},
+                ],
+            )
         raise AssertionError(f"unexpected model {model}")
 
     async def web_search(self, *, instructions: str, input: str, domain: str) -> WebSearchResult:

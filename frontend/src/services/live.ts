@@ -1,4 +1,4 @@
-import type { DraftRequest, EmailDraft, Profile, SchoolId, SearchJob } from '../types/api'
+import type { AssistRequest, AssistResponse, DraftRequest, EmailDraft, Profile, SchoolId, SearchJob } from '../types/api'
 import { API_BASE, ApiError, type ResumeInput, type Service } from './client'
 
 /** Talks to the FastAPI backend. Never substitutes sample data on failure. */
@@ -67,6 +67,9 @@ export function createLiveService(sessionId: string): Service {
     },
     generateDraft(draftRequest: DraftRequest, key: string): Promise<EmailDraft> {
       return request<EmailDraft>('/api/draft', { method: 'POST', key, body: JSON.stringify(draftRequest) })
+    },
+    assist(assistRequest: AssistRequest) {
+      return request<AssistResponse>('/api/assist', { method: 'POST', body: JSON.stringify(assistRequest) })
     },
   }
 }

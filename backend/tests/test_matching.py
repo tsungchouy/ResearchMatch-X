@@ -90,6 +90,48 @@ def test_recruitment_without_source_becomes_unknown():
     assert candidates[0].recruitment == "unknown"
 
 
+def test_publications_and_student_evidence_require_retrieved_sources():
+    rivera = _build()[0][0]
+    source_ids = {s.id for s in rivera.sources}
+    assert [p.title for p in rivera.publications] == ["Navigating long documents without sight"]
+    assert rivera.publications[0].year == "2025"
+    assert set(rivera.publications[0].source_ids) <= source_ids
+    assert [e.kind for e in rivera.student_evidence] == ["undergraduate_project"]
+    assert set(rivera.student_evidence[0].source_ids) <= source_ids
+    assert rivera.homepage_source_id in source_ids
+    assert rivera.research_areas == ["Accessibility", "Screen readers"]
+    assert rivera.department == "Human-Computer Interaction Institute"
+
+
+def test_contributions_must_rest_on_the_students_profile():
+    rivera = _build()[0][0]
+    assert [c.area for c in rivera.contributions] == ["Prototype development"]
+    assert rivera.contributions[0].experience_ids == ["exp-a"]
+    assert rivera.contributions[0].skills_to_develop == ["Statistics"]
+
+
+def test_missing_student_evidence_stays_empty():
+    okafor = _build()[0][1]
+    assert okafor.student_evidence == []
+    assert okafor.publications == []
+
+
+def test_inquiries_welcome_needs_a_source():
+    data = organized_for(["exp-a"])
+    data["candidates"][0]["recruitment"] = "inquiries_welcome"
+    school = SCHOOLS["cmu"]
+    refs = source_refs([RetrievedSource("https://www.cmu.edu/people/rivera"), RetrievedSource("https://lab.cmu.edu/j")])
+    candidates, _ = build_candidates(
+        OrganizedSchool.model_validate(data), school, refs, _profile(), "2026-10-17T00:00:00Z", 3
+    )
+    assert candidates[0].recruitment == "inquiries_welcome"
+    data["candidates"][0]["recruitment_source_refs"] = []
+    candidates, _ = build_candidates(
+        OrganizedSchool.model_validate(data), school, refs, _profile(), "2026-10-17T00:00:00Z", 3
+    )
+    assert candidates[0].recruitment == "unknown"
+
+
 def test_stable_ids_and_ranking():
     assert candidate_id("cmu", "Prof. Jordan Rivera") == candidate_id("cmu", "jordan  rivera")
     assert candidate_id("cmu", "Jordan Rivera") != candidate_id("uw", "Jordan Rivera")

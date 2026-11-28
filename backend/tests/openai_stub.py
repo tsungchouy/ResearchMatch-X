@@ -98,6 +98,7 @@ def respond(body: dict[str, Any], fail_domains: set[str] | None = None) -> tuple
                 {"title": "Research assistant, campus HCI lab", "description": "Ran interview studies."},
                 {"title": "Course project: accessible notes", "description": "Built a screen-reader friendly app."},
             ],
+            "suggested_interests": ["Accessibility research"],
         }
     elif name == "school_candidates":
         exp_ids = re.findall(r"id=([A-Za-z0-9_-]+)", user_input)
@@ -111,6 +112,21 @@ def respond(body: dict[str, Any], fail_domains: set[str] | None = None) -> tuple
                     "name": person_name,
                     "entity_type": "faculty",
                     "lab": "Stub lab",
+                    "department": "Stub Department",
+                    "research_areas": ["Interactive systems"],
+                    "homepage_ref": people[0][0] if people else None,
+                    "publications": [
+                        {
+                            "title": "Stub paper on interactive systems",
+                            "year": "2026",
+                            "authors": ["Stub Author"],
+                            "venue": None,
+                            "relevance": "Relates to the student's interview studies (stub).",
+                            "source_refs": [people[0][0]] if people else [],
+                        }
+                    ],
+                    "student_evidence": [],
+                    "contributions": [],
                     "research_summary": "Studies interactive systems (stub data for automated tests).",
                     "fit_level": "strong",
                     "fit_reasons": [
@@ -141,6 +157,8 @@ def respond(body: dict[str, Any], fail_domains: set[str] | None = None) -> tuple
             "body": "Dear Professor Lin,\n\nI am a junior studying Computer Science. (Stub draft for automated tests.)"
             "\n\nBest regards,\n[Your name]",
         }
+    elif name == "writing_feedback":
+        payload = {"summary": "Stub feedback for automated tests.", "suggestions": []}
     else:
         return 400, {"error": {"message": f"unexpected request {name}", "type": "invalid_request_error"}}
     return 200, _envelope([_message(json.dumps(payload))])

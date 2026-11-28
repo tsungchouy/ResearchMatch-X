@@ -1,26 +1,31 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { openFirstMatchAndPrepare, setHooks, startDemoSearch } from './helpers'
+import { openProfile, prepareOutreach, setHooks, startDemoSearch } from './helpers'
 
-async function writeDraft(page: Page) {
+async function reviewedEmail(page: Page) {
   await setHooks(page, { stepMs: 200 })
   await startDemoSearch(page)
-  await openFirstMatchAndPrepare(page)
-  await page.getByLabel('Use my education and interests only').check()
-  await page.getByLabel('Use only the details I selected above.').check()
-  await page.getByRole('button', { name: 'Generate draft' }).click()
-  await expect(page.getByLabel('Body')).toBeVisible()
+  await openProfile(page, 'Prof. Mira Okafor-Lind')
+  await prepareOutreach(page)
+  await page.getByRole('navigation', { name: 'Outreach steps' }).getByRole('button', { name: /Write/ }).click()
+  await page.getByLabel('Subject').fill('Undergraduate interest in LLM evaluation')
+  await page.getByLabel('Email', { exact: true }).fill('Dear Professor Okafor-Lind,\n\nMy own words.\n\nAlex Morgan')
+  await page.getByRole('navigation', { name: 'Outreach steps' }).getByRole('button', { name: /Review/ }).click()
+  await expect(page.getByRole('heading', { name: 'Authenticity review' })).toBeVisible()
+  for (const box of await page.locator('.review-checks input[type="checkbox"]').all()) await box.check()
 }
 
-test('save a draft, track its status, and keep it after reload', async ({ page, context }) => {
+test('save a reviewed email, track its status, and keep it after reload', async ({ page, context }) => {
+  test.setTimeout(90_000)
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await writeDraft(page)
+  await reviewedEmail(page)
 
   await page.getByRole('button', { name: 'Save to tracker' }).click()
-  await expect(page.getByRole('button', { name: 'Saved to tracker' })).toHaveAttribute('aria-disabled', 'true')
-  await expect(page.getByRole('link', { name: /Tracker/ })).toContainText('1')
+  await expect(page.getByRole('button', { name: 'Saved to tracker' })).toBeDisabled()
 
-  await page.getByLabel('Body').fill('Updated text for the tracker.')
+  await page.getByRole('navigation', { name: 'Outreach steps' }).getByRole('button', { name: /Write/ }).click()
+  await page.getByLabel('Email', { exact: true }).fill('Dear Professor Okafor-Lind,\n\nUpdated text for the tracker.\n\nAlex Morgan')
+  await page.getByRole('navigation', { name: 'Outreach steps' }).getByRole('button', { name: /Review/ }).click()
   await page.getByRole('button', { name: 'Update tracker copy' }).click()
   await expect(page.getByRole('button', { name: 'Saved to tracker' })).toBeVisible()
   await page.getByRole('link', { name: 'Open tracker' }).click()
@@ -28,7 +33,7 @@ test('save a draft, track its status, and keep it after reload', async ({ page, 
   await expect(page).toHaveURL(/\/tracker$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Outreach tracker' })).toBeFocused()
   const item = page.locator('.tracker-item').first()
-  await expect(item.getByRole('heading', { name: /Prof\. Elena Marrow/ })).toBeVisible()
+  await expect(item.getByRole('heading', { name: /Prof\. Mira Okafor-Lind/ })).toBeVisible()
   await expect(item.getByText('Sample', { exact: true })).toBeVisible()
   await expect(item.getByLabel('Status')).toHaveValue('not_sent')
 
@@ -39,10 +44,10 @@ test('save a draft, track its status, and keep it after reload', async ({ page, 
   await item.getByLabel('Notes').fill('Sent from my school email.')
 
   await item.getByText('Saved email').click()
-  await expect(item.getByText('Updated text for the tracker.')).toBeVisible()
+  await expect(item.getByText(/Updated text for the tracker\./)).toBeVisible()
   await item.getByRole('button', { name: 'Copy email' }).click()
   await expect(item.getByRole('button', { name: 'Copied' })).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\n\nUpdated text for the tracker\.$/)
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Updated text for the tracker\./)
 
   await page.reload()
   const reloaded = page.locator('.tracker-item').first()
@@ -55,7 +60,7 @@ test('save a draft, track its status, and keep it after reload', async ({ page, 
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/^researchmatch-outreach-\d{4}-\d{2}-\d{2}\.csv$/)
   const csv = await readFile(await download.path(), 'utf-8')
-  expect(csv).toContain('Prof. Elena Marrow')
+  expect(csv).toContain('Prof. Mira Okafor-Lind')
   expect(csv).toContain('Sent from my school email.')
 
   await page.getByLabel('Show').selectOption('replied')
@@ -69,18 +74,19 @@ test('save a draft, track its status, and keep it after reload', async ({ page, 
   await page.locator('.tracker-item').first().getByRole('button', { name: 'Remove' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByRole('heading', { name: 'Nothing tracked yet.' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Tracker/ })).toHaveText('Tracker')
 })
 
 test('starting over keeps the tracker', async ({ page }) => {
-  await writeDraft(page)
+  await reviewedEmail(page)
   await page.getByRole('button', { name: 'Save to tracker' }).click()
   await page.getByRole('banner').getByRole('button', { name: 'Start over' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/stay in this browser/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Start over' }).click()
   await expect(page.getByText('Live', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: /Tracker/ }).click()
+  await page.getByRole('link', { name: 'Outreach Workspace' }).click()
+  await expect(page.getByText(/You have 1 email in your/)).toBeVisible()
+  await page.getByRole('link', { name: 'outreach tracker' }).click()
   await expect(page.locator('.tracker-item')).toHaveCount(1)
 })
 

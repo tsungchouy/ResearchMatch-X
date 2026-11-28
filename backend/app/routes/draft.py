@@ -12,6 +12,8 @@ from .search import current_profile
 
 router = APIRouter(prefix="/api/draft", tags=["draft"])
 
+MIN_MOTIVATION_CHARS = 15
+
 
 @router.post("", response_model=EmailDraft)
 async def create_draft(
@@ -29,7 +31,11 @@ async def create_draft(
         raise AppError("STALE_SEARCH", "These matches are from an older profile. Search again.", status=409)
     candidate = next((cand for cand in job.candidates if cand.id == body.candidate_id), None)
     if candidate is None:
-        raise AppError("CANDIDATE_NOT_FOUND", "This match is no longer available. Choose another match.", status=404)
+        raise AppError(
+            "CANDIDATE_NOT_FOUND",
+            "This researcher isn’t in the current search. Run Discover again, then open outreach from the new results. Local writing tools still work on text you’ve already written.",
+            status=404,
+        )
     known = {exp.id for exp in profile.experiences}
     if not set(body.selected_experience_ids) <= known:
         raise AppError("INVALID_EXPERIENCE", "Some selected experiences are no longer in your profile.", status=409)
@@ -39,6 +45,15 @@ async def create_draft(
             "Choose experiences to include, or use your education and interests only.",
             status=422,
         )
+    if len(body.motivation.interest) < MIN_MOTIVATION_CHARS:
+        raise AppError(
+            "MOTIVATION_REQUIRED",
+            "Write a sentence about what interests you in this research before asking for a draft.",
+            status=422,
+        )
+    known_topics = {pub.title for pub in candidate.publications} | set(candidate.research_areas)
+    body.discuss_titles = [title for title in body.discuss_titles if title in known_topics]
+    body.read_titles = [title for title in body.read_titles if title in known_topics]
 
     async def produce() -> EmailDraft:
         return await generate_draft(gateway, profile, candidate, body)

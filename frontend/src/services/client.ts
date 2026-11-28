@@ -1,4 +1,14 @@
-import type { ApiErrorBody, Candidate, DraftRequest, EmailDraft, Profile, SchoolId, SearchJob } from '../types/api'
+import type {
+  ApiErrorBody,
+  AssistRequest,
+  AssistResponse,
+  Candidate,
+  DraftRequest,
+  EmailDraft,
+  Profile,
+  SchoolId,
+  SearchJob,
+} from '../types/api'
 
 export type ResumeInput = { kind: 'pdf'; file: File } | { kind: 'text'; text: string }
 
@@ -11,6 +21,7 @@ export interface Service {
   cancelSearch(jobId: string): Promise<SearchJob>
   retrySearch(jobId: string, schoolIds: SchoolId[], key: string): Promise<{ jobId: string }>
   generateDraft(request: DraftRequest, key: string, candidate: Candidate, profile: Profile): Promise<EmailDraft>
+  assist(request: AssistRequest): Promise<AssistResponse>
 }
 
 export class ApiError extends Error {

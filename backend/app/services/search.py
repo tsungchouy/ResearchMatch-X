@@ -18,9 +18,13 @@ SEARCH_INSTRUCTIONS = """You help an undergraduate find research opportunities a
 Use the web search tool to find current faculty profile pages, lab pages and undergraduate research pages
 on the allowed university domain. Do not rely on memory: only report what the pages you found say.
 Report up to 3 faculty members or labs whose research most closely relates to the student's interests.
-For each, give: the person's name (or lab name), lab, department, research areas in your own words, and
+For each, give: the person's name (or lab name), lab, department, research areas in your own words,
+up to 3 recent publications or projects listed on the pages (title, year, authors as written), and
 any explicit statement about recruiting undergraduates — quote the term or date and who it applies to
-(undergraduates, PhD applicants, etc.). If no recruiting statement is found, say so. Cite the pages you used.
+(undergraduates, PhD applicants, etc.). Also report any evidence of work with students that the pages state
+explicitly: undergraduate research projects, student-led or student co-authored papers, lab member lists that
+label people as undergraduates, or mentorship programs. Do not assume a co-author is a student unless the page
+says so. If no recruiting statement or student evidence is found, say so. Cite the pages you used.
 Never guess email addresses."""
 
 ORGANIZE_INSTRUCTIONS = f"""You organize web search notes about university research into structured candidates.
@@ -35,9 +39,23 @@ Rules:
   experience_ids must be copied exactly from the student's experience list; use [] when no experience applies.
   interest_terms must be copied from the student's interests. Each reason needs at least one source ref.
 - recruitment: "recruiting_stated" only if a source explicitly says undergraduates are being recruited for a stated
-  term or date; "closed_stated" only if a source explicitly says positions are closed; otherwise "unknown".
-  PhD-only recruiting, old announcements, or general "students welcome" text is "unknown".
+  term or date; "inquiries_welcome" only if a source explicitly invites undergraduates to contact the lab or
+  express interest without naming an opening; "closed_stated" only if a source explicitly says positions are
+  closed; otherwise "unknown". PhD-only recruiting or old announcements are "unknown".
 - recruitment_explanation: one short sentence in plain language about what the sources do or don't say.
+- department and research_areas (up to 4 short phrases): only as described in the sources; department null if absent.
+- homepage_ref: the ref of the official faculty or lab page, or null.
+- publications: up to 3 papers or projects named in the notes, most relevant to the student first. Copy title,
+  year (YYYY or null) and authors exactly as written ([] if not listed); venue or null. relevance is one short
+  sentence on how it connects to the student's interests. Each needs at least one source ref.
+- student_evidence: only work with students that a source states explicitly. kind is one of
+  "undergraduate_project", "student_led", "student_coauthored", "lab_participation", "mentorship". Never infer
+  that a co-author is a student. Use [] when the sources say nothing about students.
+- contributions: up to 3 ways the student's existing skills or experiences could relate to the documented research
+  (e.g. data analysis, model evaluation, dataset development, prototype development). area is 1-4 words, text one
+  sentence phrased as a possibility. skills must be copied from the student's skills; experience_ids copied from
+  the experience list. skills_to_develop: up to 2 skills the documented work seems to need that the student
+  does not list. These are suggestions, not confirmed tasks.
 - unknowns: up to 2 important things the student still needs to confirm (e.g. eligibility, timing, remote options).
 - conflicts: direct conflicts with the student's stated availability or work arrangement, if a source shows one.
 - sources: for each ref you used, a short title and a one-sentence paraphrased summary (not a quotation),

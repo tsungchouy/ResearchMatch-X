@@ -19,14 +19,21 @@ class DraftOut(BaseModel):
     body: str
 
 
-DRAFT_INSTRUCTIONS = f"""You write a first-draft outreach email from an undergraduate to a faculty member.
+DRAFT_INSTRUCTIONS = f"""You help an undergraduate turn their own notes into a first-draft outreach email to a
+faculty member. The student will rewrite it; your job is to organize their thinking, not replace it.
 {DATA_GUARD}
 Rules:
 - English, 120-180 words in the body, plain text, polite and specific. No markdown, no links, no footnotes.
-- Structure: brief self-introduction (education), the research connection, the selected experiences if any,
-  the student's question, availability, a short thank-you, and the signature.
-- Use only the details provided. Never invent experiences, skills, courses or results.
-- Never claim to have read a specific paper unless it is named in the research summary provided.
+- Structure: brief self-introduction (education), the student's specific research interest, the selected
+  experiences if any, why they are reaching out, the student's question, availability, a short thank-you, and
+  the signature.
+- The student's notes are the core of the email. Keep their reasons and phrasing wherever possible; do not
+  replace them with generic praise ("I am deeply passionate", "your groundbreaking work", etc.).
+- Use only the details provided. Never invent experiences, skills, courses, results or motivations.
+- Mention only the research topics the student chose to discuss. Say the student has read a paper only if it
+  is in the "papers the student says they have read" list; otherwise say they are interested in the topic.
+- Where the notes are too thin to say something specific, leave a short bracketed prompt for the student,
+  e.g. "[add what you found interesting about this paper]", rather than inventing content.
 - Do not state that the faculty member is recruiting unless the recruiting status says so; ask instead.
 - Do not include any email address or phone number.
 - Sign off with exactly the signature name provided. If it is "{PLACEHOLDER}", keep that placeholder literally.
@@ -40,17 +47,27 @@ def draft_input(profile: Profile, candidate: Candidate, request: DraftRequest) -
     education = ", ".join(part for part in (profile.degree_year, profile.major, profile.institution) if part)
     recruitment = {
         "recruiting_stated": "A source states undergraduate recruiting.",
+        "inquiries_welcome": "A source invites undergraduates to get in touch, but names no specific opening.",
         "closed_stated": "A source states positions are closed.",
         "unknown": "Recruiting status is unknown.",
     }[candidate.recruitment]
+    motivation = request.motivation
+    question = motivation.question or request.user_request or "Ask whether there may be a way to get involved."
     return (
         f"Recipient: {candidate.name} ({candidate.entity_type}), {candidate.lab or ''} at {school}\n"
         f"Research summary: <data>{candidate.research_summary}</data>\n"
         f"Recruiting status: {recruitment}\n"
         f"Student education: {education or 'not provided'}\n"
         f"Student interests: {'; '.join(profile.preferences.interests)}\n"
+        f"Research topics the student chose to discuss: <data>{'; '.join(request.discuss_titles) or '(none)'}</data>\n"
+        f"Papers the student says they have read: <data>{'; '.join(request.read_titles) or '(none)'}</data>\n"
+        f"Student's own notes:\n<data>\n"
+        f"- What interests me: {motivation.interest or '(not provided)'}\n"
+        f"- How it connects to my experience or goals: {motivation.connection or '(not provided)'}\n"
+        f"- What I hope to learn or contribute: {motivation.contribute or '(not provided)'}\n"
+        f"</data>\n"
         f"Selected experiences:\n<data>\n{experiences}\n</data>\n"
-        f"Student's question: <data>{request.user_request or 'Ask whether there may be a way to get involved.'}</data>\n"
+        f"Student's question: <data>{question}</data>\n"
         f"Availability: {request.availability or 'not specified'}\n"
         f"Signature name: {request.signature_name or PLACEHOLDER}"
     )

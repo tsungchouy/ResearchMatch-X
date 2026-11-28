@@ -51,13 +51,18 @@ function completeState(): AppState {
       error: null,
     },
     selection: { candidateId: candidate.id, jobId: job.id, reviewConfirmed: true },
+    saved: [candidate],
+    compareIds: [candidate.id],
+    priorities: { interests: 2, skills: 1, students: 0 },
     outreach: {
+      step: 2,
       selectedExperienceIds: [profile.experiences[0].id],
-      educationOnly: false,
-      userRequest: 'Can I join?',
+      discussIds: ['area:Accessibility'],
+      readIds: [],
+      motivation: { interest: 'How screen readers handle charts', connection: '', contribute: '', question: 'Can I join?' },
       signatureName: 'Jordan',
       availability: 'Summer',
-      onlySelectedConfirmed: true,
+      review: { motivation: true },
     },
     draft: {
       email,
@@ -89,6 +94,18 @@ describe('session persistence', () => {
     expect(restored?.draft.requestKey).toBeNull()
     expect(restored?.resume.file).toBeNull()
     expect(restored?.health.checked).toBe(false)
+  })
+
+  it('restores saved researchers, comparison, priorities and the student’s outreach notes', () => {
+    saveSession(completeState())
+    const restored = loadSession()
+    expect(restored?.saved).toHaveLength(1)
+    expect(restored?.compareIds).toHaveLength(1)
+    expect(restored?.priorities).toEqual({ interests: 2, skills: 1, students: 0 })
+    expect(restored?.outreach.step).toBe(2)
+    expect(restored?.outreach.motivation.interest).toBe('How screen readers handle charts')
+    expect(restored?.outreach.discussIds).toEqual(['area:Accessibility'])
+    expect(restored?.outreach.review.motivation).toBe(true)
   })
 
   it('ignores malformed or incompatible stored data', () => {

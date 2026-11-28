@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { ArrowRight, FileUp, FlaskConical, GraduationCap } from 'lucide-react'
+import { Link } from 'react-router'
 import { usePageHeading } from '../app/usePageHeading'
+import { useRunSearch } from '../app/useRunSearch'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FileDropzone } from '../components/FileDropzone'
 import { InlineAlert } from '../components/InlineAlert'
-import { ProfileEditor } from '../components/ProfileEditor'
+import { JourneyProgress } from '../components/JourneyProgress'
+import { OriginLegend } from '../components/OriginTag'
+import { PageHeader } from '../components/PageHeader'
 import { PreferencesForm } from '../components/PreferencesForm'
+import { ProfileEditor } from '../components/ProfileEditor'
 import { PRESETS, type PresetId } from '../fixtures/demo'
-import { cleanProfile, validateProfile, type FieldErrors } from '../lib/validation'
+import { validateProfile, type FieldErrors } from '../lib/validation'
 import { createRequestKey, toErrorBody } from '../services/client'
 import { useApp } from '../state/context'
 import { hasDownstreamWork, type AppMode } from '../state/reducer'
-import type { ApiErrorBody } from '../types/api'
 
 const MIN_TEXT = 100
 const MAX_TEXT = 20_000
@@ -20,18 +24,15 @@ type PendingSwitch = { mode: AppMode; preset?: PresetId } | null
 
 export function ProfilePage() {
   const { state, dispatch, service, resetSession } = useApp()
-  const navigate = useNavigate()
-  const headingRef = usePageHeading('Profile')
+  const headingRef = usePageHeading('My research profile')
   const profileHeadingRef = useRef<HTMLHeadingElement>(null)
   const focusProfileHeading = useRef(false)
   const [localFileError, setLocalFileError] = useState<string | null>(null)
   const [textError, setTextError] = useState<string | null>(null)
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [submitting, setSubmitting] = useState(false)
-  const [submitError, setSubmitError] = useState<ApiErrorBody | null>(null)
   const [confirmInvalidate, setConfirmInvalidate] = useState(false)
   const [pendingSwitch, setPendingSwitch] = useState<PendingSwitch>(null)
-  const [showPresets, setShowPresets] = useState(false)
+  const { run, submitting, error: submitError } = useRunSearch()
 
   const isDemo = state.mode === 'demo'
   const liveUnavailable = !isDemo && state.health.checked && !state.health.liveConfigured
@@ -47,15 +48,13 @@ export function ProfilePage() {
   }, [state.profileDraft])
 
   function requestSwitch(mode: AppMode, preset?: PresetId) {
-    if (hasInput) setPendingSwitch({ mode, preset })
+    if (hasInput || state.saved.length) setPendingSwitch({ mode, preset })
     else applySwitch({ mode, preset })
   }
 
   function applySwitch(target: NonNullable<PendingSwitch>) {
     setPendingSwitch(null)
-    setShowPresets(false)
     setErrors({})
-    setSubmitError(null)
     setLocalFileError(null)
     setTextError(null)
     resetSession(target.mode, target.preset)
@@ -70,11 +69,7 @@ export function ProfilePage() {
     } else {
       const length = state.resume.text.trim().length
       if (length < MIN_TEXT || length > MAX_TEXT) {
-        setTextError(
-          length < MIN_TEXT
-            ? `Add a bit more detail — at least ${MIN_TEXT} characters.`
-            : `Keep it under ${MAX_TEXT.toLocaleString()} characters.`,
-        )
+        setTextError(length < MIN_TEXT ? `Add a bit more detail — at least ${MIN_TEXT} characters.` : `Keep it under ${MAX_TEXT.toLocaleString()} characters.`)
         document.getElementById('resume-text')?.focus()
         return
       }
@@ -104,59 +99,37 @@ export function ProfilePage() {
       return
     }
     const willInvalidate = state.profileDirty && Boolean(state.confirmedProfile) && hasDownstreamWork(state)
-    const replacesEditedDraft = state.draft.edited
-    if (willInvalidate || replacesEditedDraft || (state.search && !state.profileDirty && state.draft.email)) {
+    if (willInvalidate || state.draft.edited || (state.search && !state.profileDirty && state.draft.email)) {
       setConfirmInvalidate(true)
       return
     }
-    void runSearch()
-  }
-
-  async function runSearch() {
-    setConfirmInvalidate(false)
-    if (!state.profileDraft) return
-    const mode = state.mode
-    setSubmitting(true)
-    setSubmitError(null)
-    try {
-      let profile = state.confirmedProfile
-      if (!profile || state.profileDirty) {
-        profile = await service.confirmProfile(cleanProfile(state.profileDraft))
-        dispatch({ type: 'PROFILE_CONFIRMED', profile, mode })
-      }
-      const { jobId } = await service.startSearch(profile, createRequestKey())
-      dispatch({ type: 'SEARCH_STARTED', jobId, profileId: profile.id, profileVersion: profile.version, mode })
-      navigate('/matches')
-    } catch (error) {
-      setSubmitError(toErrorBody(error))
-    } finally {
-      setSubmitting(false)
-    }
+    void run()
   }
 
   const findDisabledReason = !state.profileDraft
-    ? 'Review your background first.'
+    ? 'Add your background first.'
     : liveUnavailable
       ? 'Live search is not configured.'
       : !state.reviewChecked
-        ? 'Check the box above to confirm your details.'
+        ? 'Confirm that you have reviewed your profile.'
         : null
 
-  const fileError = localFileError ?? (state.resume.tab === 'pdf' ? serverError?.message ?? null : null)
-  const textServerError = state.resume.tab === 'text' ? serverError?.message ?? null : null
+  const fileError = localFileError ?? (state.resume.tab === 'pdf' ? (serverError?.message ?? null) : null)
+  const textServerError = state.resume.tab === 'text' ? (serverError?.message ?? null) : null
   const presetLabel = PRESETS.find((preset) => preset.id === state.demoPreset)?.label ?? 'sample'
 
-  const presetChooser = (
-    <div className="preset-chooser" role="group" aria-label="Choose a sample profile">
-      {PRESETS.map((preset) => (
+  const samples = (
+    <div className="sample-grid" role="group" aria-label="Choose a sample student">
+      {PRESETS.map((preset, index) => (
         <button
           key={preset.id}
           type="button"
-          className={`preset${state.demoPreset === preset.id ? ' is-selected' : ''}`}
+          className={`sample-card${index === 0 ? ' sample-card--primary' : ''}${state.demoPreset === preset.id ? ' is-selected' : ''}`}
           aria-pressed={state.demoPreset === preset.id}
           onClick={() => (state.demoPreset === preset.id ? undefined : requestSwitch('demo', preset.id))}
         >
-          <span className="preset__label">{preset.label}</span>
+          <span className="sample-card__label">{preset.label}</span>
+          <span className="sample-card__desc">{preset.description}</span>
         </button>
       ))}
     </div>
@@ -164,45 +137,93 @@ export function ProfilePage() {
 
   return (
     <div className="page">
-      <header className="page-header">
-        <h1 ref={headingRef} tabIndex={-1} className="page-title">
-          Find research matches
-        </h1>
-      </header>
+      <JourneyProgress />
+      <PageHeader
+        eyebrow="Step 1 · Research profile"
+        title="My research profile"
+        headingRef={headingRef}
+        lede="Tell us about your background and what you want to explore. You stay in control of every detail we use."
+      />
 
-      <div className="profile-layout">
-        <div className="profile-main">
-          {liveUnavailable && (
+      {!state.profileDraft && (
+        <div className={`onboard${isDemo ? '' : ' onboard--solo'}`}>
+          <section className="card card--pad onboard__primary" aria-labelledby="start-resume">
+            <div className="onboard__icon" aria-hidden="true">
+              <FileUp size={20} />
+            </div>
+            <h2 id="start-resume" className="section-title">
+              Start from your resume
+            </h2>
+            <p className="card__sub">We extract your education, skills and projects. You review everything before it’s used.</p>
+            {liveUnavailable && (
+              <InlineAlert tone="info" title={state.health.reachable ? 'Resume reading needs Live mode, which isn’t configured.' : 'The server is unreachable right now.'}>
+                <p>
+                  Configure Live in the backend environment, or open <strong>Demo version</strong> in the header to explore with clearly labeled sample
+                  data.
+                </p>
+              </InlineAlert>
+            )}
+            <ResumeInput
+              disabled={extracting || liveUnavailable}
+              fileError={fileError}
+              textError={textError ?? textServerError}
+              onLocalFileError={setLocalFileError}
+              onClearTextError={() => setTextError(null)}
+            />
+            <div className="action-row">
+              <button type="button" className="btn btn-primary" onClick={extract} disabled={extracting || liveUnavailable}>
+                {extracting ? 'Reading your background…' : 'Review extracted profile'}
+              </button>
+            </div>
+            <div aria-live="polite" className="visually-hidden">
+              {extracting ? 'Reading your background…' : ''}
+            </div>
+            {extracting && (
+              <div className="skeleton-stack" aria-hidden="true">
+                <span className="skeleton" />
+                <span className="skeleton skeleton--short" />
+              </div>
+            )}
+          </section>
+
+          {isDemo && (
+            <section className="card card--pad onboard__samples" aria-labelledby="start-sample">
+              <div className="onboard__icon onboard__icon--sample" aria-hidden="true">
+                <FlaskConical size={20} />
+              </div>
+              <h2 id="start-sample" className="section-title">
+                Demo sample students
+              </h2>
+              <p className="card__sub">Fictional students, researchers and sources, clearly labeled. No resume is read and no live search runs.</p>
+              {samples}
+            </section>
+          )}
+        </div>
+      )}
+
+      {state.profileDraft && (
+        <>
+          {isDemo ? (
             <InlineAlert
-              tone="info"
-              title={state.health.reachable ? 'Live search is not configured. Try the sample workflow.' : 'Live search is unavailable right now. Try the sample workflow.'}
+              tone="warning"
+              title={`Sample student · ${presetLabel}`}
               actions={
-                !showPresets && (
-                  <button type="button" className="btn btn-secondary" onClick={() => setShowPresets(true)}>
-                    Try a sample profile
-                  </button>
-                )
+                <button type="button" className="btn-text" onClick={() => requestSwitch('live')}>
+                  Leave sample workflow
+                </button>
               }
             >
-              {showPresets && presetChooser}
+              <p>Everything below is fictional sample data. It works offline and is never presented as live university information.</p>
+              <details className="disclosure">
+                <summary>Switch sample student</summary>
+                {samples}
+              </details>
             </InlineAlert>
-          )}
-
-          <section className="section" aria-label="Your background">
-            {isDemo ? (
-              <InlineAlert
-                tone="warning"
-                title={`Sample workflow · ${presetLabel}`}
-                actions={
-                  <button type="button" className="btn-text" onClick={() => requestSwitch('live')}>
-                    Leave sample workflow
-                  </button>
-                }
-              >
-                <p>No resume or live search is used.</p>
-                <details className="disclosure"><summary>Change sample profile</summary>{presetChooser}</details>
-              </InlineAlert>
-            ) : (
+          ) : (
+            <details className="disclosure disclosure--card">
+              <summary>
+                <GraduationCap size={15} aria-hidden="true" /> Re-read a different resume
+              </summary>
               <ResumeInput
                 disabled={extracting || liveUnavailable}
                 fileError={fileError}
@@ -210,129 +231,113 @@ export function ProfilePage() {
                 onLocalFileError={setLocalFileError}
                 onClearTextError={() => setTextError(null)}
               />
-            )}
-
-            {!isDemo && (
               <div className="action-row">
+                <button type="button" className="btn btn-secondary" onClick={extract} disabled={extracting || liveUnavailable}>
+                  {extracting ? 'Reading your background…' : 'Read again'}
+                </button>
+              </div>
+            </details>
+          )}
+
+          <div className="legend-row">
+            <span className="muted">Labels show where each detail came from:</span>
+            <OriginLegend />
+          </div>
+
+          <div className="profile-grid">
+            <ProfileEditor
+              ref={profileHeadingRef}
+              profile={state.profileDraft}
+              meta={state.profileMeta}
+              errors={errors}
+              onChange={(profile) => dispatch({ type: 'EDIT_PROFILE', profile })}
+            />
+            <PreferencesForm
+              preferences={state.profileDraft.preferences}
+              meta={state.profileMeta}
+              suggestions={state.profileDraft.suggestedInterests ?? []}
+              errors={errors}
+              onChange={(preferences) => state.profileDraft && dispatch({ type: 'EDIT_PROFILE', profile: { ...state.profileDraft, preferences } })}
+              onAcceptSuggestion={(term) => dispatch({ type: 'ACCEPT_SUGGESTED_INTEREST', term })}
+              onDismissSuggestion={(term) => dispatch({ type: 'DISMISS_SUGGESTED_INTEREST', term })}
+            />
+          </div>
+
+          <section className="confirm-bar card" aria-label="Confirm and discover">
+            {state.confirmedProfile && state.profileDirty && (
+              <InlineAlert
+                tone="info"
+                actions={
+                  <button type="button" className="btn-text" onClick={() => dispatch({ type: 'DISCARD_PROFILE_EDITS' })}>
+                    Discard changes
+                  </button>
+                }
+              >
+                <p>You have unsaved changes. Searching again will use them and replace your current results. Saved researchers stay.</p>
+              </InlineAlert>
+            )}
+            <div className="confirm-bar__row">
+              <label className="check-row">
+                <input type="checkbox" checked={state.reviewChecked} onChange={(event) => dispatch({ type: 'SET_REVIEW_CHECKED', checked: event.target.checked })} />
+                <span>I have reviewed my background and preferences.</span>
+              </label>
+              <div className="confirm-bar__actions">
+                {state.search && !state.profileDirty && (
+                  <Link to="/discover" className="btn btn-ghost">
+                    View current results
+                  </Link>
+                )}
                 <button
                   type="button"
-                  className={`btn ${state.profileDraft ? 'btn-secondary' : 'btn-primary'}`}
-                  onClick={extract}
-                  disabled={extracting || liveUnavailable}
-                  aria-describedby={liveUnavailable ? 'extract-hint' : undefined}
+                  className="btn btn-primary btn-lg"
+                  onClick={submit}
+                  disabled={Boolean(findDisabledReason) || submitting}
+                  aria-describedby={findDisabledReason ? 'find-hint' : undefined}
                 >
-                  {extracting ? 'Reading your background…' : state.profileDraft ? 'Read again' : 'Review extracted profile'}
+                  {submitting ? 'Starting search…' : 'Discover researchers'}
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
-                {liveUnavailable && (
-                  <p id="extract-hint" className="field__hint">
-                    Resume processing needs a configured AI connection.
-                  </p>
-                )}
-                {!liveUnavailable && !showPresets && (
-                  <button type="button" className="btn-text" onClick={() => setShowPresets(true)}>
-                    Or try a sample profile
-                  </button>
-                )}
               </div>
-            )}
-            {!isDemo && !liveUnavailable && showPresets && presetChooser}
-            <div aria-live="polite" className="visually-hidden">
-              {extracting ? 'Reading your background…' : ''}
             </div>
+            {findDisabledReason && (
+              <p id="find-hint" className="field__hint confirm-bar__hint">
+                {findDisabledReason}
+              </p>
+            )}
+            {submitError && (
+              <InlineAlert tone="error" title="The search couldn’t start.">
+                <p>{submitError.message}</p>
+              </InlineAlert>
+            )}
           </section>
-
-          {state.profileDraft && (
-            <>
-              <div className="profile-review-grid">
-              <ProfileEditor
-                ref={profileHeadingRef}
-                profile={state.profileDraft}
-                errors={errors}
-                onChange={(profile) => dispatch({ type: 'EDIT_PROFILE', profile })}
-              />
-              <PreferencesForm
-                preferences={state.profileDraft.preferences}
-                errors={errors}
-                onChange={(preferences) =>
-                  state.profileDraft && dispatch({ type: 'EDIT_PROFILE', profile: { ...state.profileDraft, preferences } })
-                }
-              />
-              </div>
-              <section className="section section--ruled confirm-section" aria-label="Confirm and search">
-                {state.confirmedProfile && state.profileDirty && (
-                  <InlineAlert
-                    tone="info"
-                    actions={
-                      <button type="button" className="btn-text" onClick={() => dispatch({ type: 'DISCARD_PROFILE_EDITS' })}>
-                        Discard changes
-                      </button>
-                    }
-                  >
-                    <p>You have unsaved changes. Searching again will use them and clear your current matches and draft.</p>
-                  </InlineAlert>
-                )}
-                <label className="check-row check-row--plain">
-                  <input
-                    type="checkbox"
-                    checked={state.reviewChecked}
-                    onChange={(event) => dispatch({ type: 'SET_REVIEW_CHECKED', checked: event.target.checked })}
-                  />
-                  <span>I have reviewed my background and preferences.</span>
-                </label>
-                {submitError && (
-                  <InlineAlert tone="error" title="The search couldn’t start.">
-                    <p>{submitError.message}</p>
-                  </InlineAlert>
-                )}
-                <div className="action-row">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={submit}
-                    disabled={Boolean(findDisabledReason) || submitting}
-                    aria-describedby={findDisabledReason ? 'find-hint' : undefined}
-                  >
-                    {submitting ? 'Starting search…' : 'Find research matches'}
-                  </button>
-                  {findDisabledReason && (
-                    <p id="find-hint" className="field__hint">
-                      {findDisabledReason}
-                    </p>
-                  )}
-                  {state.search && !state.profileDirty && (
-                    <Link to="/matches" className="text-link">
-                      View current matches
-                    </Link>
-                  )}
-                </div>
-              </section>
-            </>
-          )}
-        </div>
-      </div>
+        </>
+      )}
 
       <ConfirmDialog
         open={confirmInvalidate}
         title="Replace your current results?"
         confirmLabel="Search again"
         cancelLabel="Keep current results"
-        onConfirm={() => void runSearch()}
+        onConfirm={() => {
+          setConfirmInvalidate(false)
+          void run()
+        }}
         onCancel={() => setConfirmInvalidate(false)}
       >
         <p>
-          A new search clears your current matches{state.draft.email ? ' and your email draft' : ''}. Download the draft first if you want
-          to keep it.
+          A new search replaces your current results{state.draft.email || state.draft.body ? ' and clears your outreach draft' : ''}. Saved
+          researchers stay. Copy your draft first if you want to keep it.
         </p>
       </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(pendingSwitch)}
-        title={pendingSwitch?.mode === 'demo' ? 'Switch to a sample profile?' : 'Leave the sample workflow?'}
+        title={pendingSwitch?.mode === 'demo' ? 'Switch to a sample student?' : 'Leave the sample workflow?'}
         confirmLabel={pendingSwitch?.mode === 'demo' ? 'Use sample' : 'Leave sample'}
         cancelLabel="Stay here"
         onConfirm={() => pendingSwitch && applySwitch(pendingSwitch)}
         onCancel={() => setPendingSwitch(null)}
       >
-        <p>This resets the session. Your current input, matches and any draft will be cleared.</p>
+        <p>This resets the session. Your current input, results, saved researchers and any draft will be cleared.</p>
       </ConfirmDialog>
     </div>
   )
@@ -368,7 +373,7 @@ function ResumeInput({ disabled, fileError, textError, onLocalFileError, onClear
       <div
         role="tablist"
         aria-label="How to share your background"
-        className="tabs"
+        className="segmented"
         onKeyDown={(event) => {
           if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
             event.preventDefault()
@@ -388,7 +393,7 @@ function ResumeInput({ disabled, fileError, textError, onLocalFileError, onClear
             aria-selected={state.resume.tab === tab.id}
             aria-controls={`panel-${tab.id}`}
             tabIndex={state.resume.tab === tab.id ? 0 : -1}
-            className={`tab${state.resume.tab === tab.id ? ' is-active' : ''}`}
+            className={`segmented__option${state.resume.tab === tab.id ? ' is-active' : ''}`}
             onClick={() => select(tab.id)}
           >
             {tab.label}
@@ -413,7 +418,7 @@ function ResumeInput({ disabled, fileError, textError, onLocalFileError, onClear
           <textarea
             id="resume-text"
             className={`textarea textarea--resume${textError ? ' has-error' : ''}`}
-            placeholder="Paste your resume or a short summary of your background."
+            placeholder="Paste your resume, or a short summary of your coursework, projects and skills."
             value={state.resume.text}
             maxLength={MAX_TEXT + 1000}
             disabled={disabled}

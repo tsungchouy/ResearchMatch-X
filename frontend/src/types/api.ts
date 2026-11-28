@@ -1,5 +1,7 @@
 export type Mode = 'live' | 'demo' | 'cached'
-export type Recruitment = 'recruiting_stated' | 'closed_stated' | 'unknown'
+export type Recruitment = 'recruiting_stated' | 'inquiries_welcome' | 'closed_stated' | 'unknown'
+export type StudentEvidenceKind = 'undergraduate_project' | 'student_led' | 'student_coauthored' | 'lab_participation' | 'mentorship'
+export type AssistAction = 'clarity' | 'concise' | 'grammar' | 'professionalism'
 export type FitLevel = 'strong' | 'partial' | 'insufficient_evidence'
 export type SchoolId = 'cmu' | 'stanford' | 'uw'
 export type Arrangement = 'any' | 'onsite' | 'remote' | 'hybrid'
@@ -29,6 +31,8 @@ export interface Profile {
   skills: string[]
   experiences: Experience[]
   preferences: Preferences
+  /** AI-inferred from the resume; only used once the student moves a term into their interests. */
+  suggestedInterests?: string[]
   confirmed: boolean
 }
 
@@ -50,12 +54,41 @@ export interface FitReason {
   sourceIds: string[]
 }
 
+export interface Publication {
+  id: string
+  title: string
+  year: string | null
+  authors: string[]
+  venue: string | null
+  relevance: string // AI interpretation
+  sourceIds: string[]
+}
+
+export interface StudentEvidence {
+  id: string
+  kind: StudentEvidenceKind
+  text: string
+  sourceIds: string[]
+}
+
+/** AI-suggested connection between the student's background and documented research. Not a confirmed task. */
+export interface Contribution {
+  area: string
+  text: string
+  experienceIds: string[]
+  skills: string[]
+  skillsToDevelop: string[]
+}
+
 export interface Candidate {
   id: string
   schoolId: SchoolId
   name: string
   entityType: 'faculty' | 'lab'
   lab: string | null
+  department?: string | null
+  researchAreas?: string[]
+  homepageSourceId?: string | null
   researchSummary: string
   fitLevel: FitLevel
   fitReasons: FitReason[]
@@ -63,6 +96,9 @@ export interface Candidate {
   recruitmentExplanation: string
   recruitmentSourceIds: string[]
   unknowns: string[]
+  publications?: Publication[]
+  studentEvidence?: StudentEvidence[]
+  contributions?: Contribution[]
   sources: Source[]
   mode: Mode
 }
@@ -114,6 +150,36 @@ export interface DraftRequest {
   signatureName: string
   availability: string
   reviewConfirmed: boolean
+  motivation: Motivation
+  discussTitles: string[]
+  readTitles: string[]
+}
+
+export interface Motivation {
+  interest: string
+  connection: string
+  contribute: string
+  question: string
+}
+
+export interface AssistRequest {
+  action: AssistAction
+  subject: string
+  body: string
+}
+
+export interface AssistSuggestion {
+  id: string
+  original: string
+  replacement: string | null
+  reason: string
+}
+
+export interface AssistResponse {
+  action: AssistAction
+  summary: string
+  suggestions: AssistSuggestion[]
+  mode: Mode
 }
 
 export interface ApiErrorBody {

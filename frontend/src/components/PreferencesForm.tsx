@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
-import { formatMonth } from '../state/reducer'
+import { Check, Plus, Sparkles, X } from 'lucide-react'
+import type { FieldErrors } from '../lib/validation'
+import { formatMonth, type ProfileMeta } from '../state/reducer'
 import { SCHOOLS, type Arrangement, type Preferences, type SchoolId } from '../types/api'
 import { CharCount } from './CharCount'
 import { ChipInput } from './ChipInput'
-import type { FieldErrors } from '../lib/validation'
+import { OriginDot } from './OriginTag'
 
 function upcomingMonths(count = 24): string[] {
   const now = new Date()
@@ -17,11 +19,15 @@ function upcomingMonths(count = 24): string[] {
 
 interface PreferencesFormProps {
   preferences: Preferences
+  meta: ProfileMeta
+  suggestions: string[]
   onChange: (preferences: Preferences) => void
+  onAcceptSuggestion: (term: string) => void
+  onDismissSuggestion: (term: string) => void
   errors: FieldErrors
 }
 
-export function PreferencesForm({ preferences, onChange, errors }: PreferencesFormProps) {
+export function PreferencesForm({ preferences, meta, suggestions, onChange, onAcceptSuggestion, onDismissSuggestion, errors }: PreferencesFormProps) {
   const months = useMemo(() => {
     const list = upcomingMonths()
     for (const value of [preferences.startMonth, preferences.endMonth]) {
@@ -39,11 +45,18 @@ export function PreferencesForm({ preferences, onChange, errors }: PreferencesFo
     update({ schools: SCHOOLS.map((school) => school.id).filter((schoolId) => next.includes(schoolId)) })
   }
 
+  const taken = new Set(preferences.interests.map((term) => term.toLowerCase()))
+  const pending = suggestions.filter((term) => !taken.has(term.toLowerCase()) && !meta.dismissedSuggestions.includes(term.toLowerCase()))
+  const full = preferences.interests.length >= 5
+
   return (
-    <section className="section section--ruled" aria-labelledby="preferences-heading">
-      <h2 id="preferences-heading" className="section__title">
-        Research preferences
-      </h2>
+    <section className="card card--pad" aria-labelledby="preferences-heading">
+      <div className="card__head">
+        <h2 id="preferences-heading" className="section-title">
+          What you’re looking for
+        </h2>
+        <p className="card__sub">Your interests drive the search. Only terms listed here are searched.</p>
+      </div>
 
       <ChipInput
         id="pref-interests"
@@ -53,24 +66,66 @@ export function PreferencesForm({ preferences, onChange, errors }: PreferencesFo
         max={5}
         minLength={2}
         maxLength={80}
-        hint="1–5 topics. Type one and press Enter."
+        hint="1–5 topics, in your own words. Press Enter to add."
         error={errors.interests}
+        chipNote={(value) => <OriginDot origin={meta.interests[value.trim().toLowerCase()]} />}
       />
+
+      {pending.length > 0 && (
+        <div className="suggestions" aria-labelledby="suggested-heading">
+          <p id="suggested-heading" className="suggestions__title">
+            <Sparkles size={14} aria-hidden="true" />
+            AI-suggested from your resume
+          </p>
+          <p className="suggestions__note">These are guesses, not facts about you. Add only the ones that are true.</p>
+          <ul className="suggestions__list">
+            {pending.map((term) => (
+              <li key={term} className="suggestion">
+                <span className="suggestion__term">{term}</span>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm"
+                  aria-label={`Add suggested interest: ${term}`}
+                  disabled={full}
+                  onClick={() => onAcceptSuggestion(term)}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--sm icon-btn--quiet"
+                  aria-label={`Dismiss suggested interest: ${term}`}
+                  onClick={() => onDismissSuggestion(term)}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="divider" />
 
       <fieldset className="fieldset" aria-describedby={errors.schools ? 'pref-schools-error' : undefined}>
         <legend className="field__label">Universities</legend>
-        <div className="check-rows">
-          {SCHOOLS.map((school, index) => (
-            <label key={school.id} className="check-row">
-              <input
-                type="checkbox"
-                id={index === 0 ? 'pref-schools' : undefined}
-                checked={preferences.schools.includes(school.id)}
-                onChange={(event) => toggleSchool(school.id, event.target.checked)}
-              />
-              <span>{school.name}</span>
-            </label>
-          ))}
+        <div className="toggle-pills">
+          {SCHOOLS.map((school, index) => {
+            const checked = preferences.schools.includes(school.id)
+            return (
+              <label key={school.id} className={`toggle-pill${checked ? ' is-on' : ''}`}>
+                <input
+                  type="checkbox"
+                  className="visually-hidden"
+                  id={index === 0 ? 'pref-schools' : undefined}
+                  checked={checked}
+                  onChange={(event) => toggleSchool(school.id, event.target.checked)}
+                />
+                {checked && <Check size={14} aria-hidden="true" />}
+                {school.name}
+              </label>
+            )
+          })}
         </div>
         {errors.schools && (
           <p id="pref-schools-error" className="field-error">
@@ -79,21 +134,35 @@ export function PreferencesForm({ preferences, onChange, errors }: PreferencesFo
         )}
       </fieldset>
 
-      <details className="disclosure preferences__more" open={Boolean(preferences.startMonth || preferences.endMonth || preferences.additional || errors.endMonth) || preferences.arrangement !== 'any'}>
-      <summary>Availability &amp; more</summary>
-      <fieldset className="fieldset">
-        <legend className="field__label">Availability</legend>
-        <div className="form-grid">
+      <div className="field">
+        <label className="field__label" htmlFor="pref-additional">
+          Research goals and constraints <span className="field__optional">(optional)</span>
+        </label>
+        <p className="field__hint" id="pref-additional-hint">
+          For example: “I want to try research before applying to grad school. I can commit about 10 hours a week.”
+        </p>
+        <textarea
+          id="pref-additional"
+          className={`textarea textarea--short${errors.additional ? ' has-error' : ''}`}
+          value={preferences.additional}
+          maxLength={500}
+          aria-describedby="pref-additional-hint"
+          onChange={(event) => update({ additional: event.target.value })}
+        />
+        <CharCount length={preferences.additional.length} max={500} />
+      </div>
+
+      <details
+        className="disclosure"
+        open={Boolean(preferences.startMonth || preferences.endMonth || errors.endMonth) || preferences.arrangement !== 'any'}
+      >
+        <summary>Availability and work arrangement</summary>
+        <div className="form-grid form-grid--3">
           <div className="field">
-            <label className="field__label field__label--sub" htmlFor="pref-start">
+            <label className="field__label" htmlFor="pref-start">
               Start month
             </label>
-            <select
-              id="pref-start"
-              className="select"
-              value={preferences.startMonth ?? ''}
-              onChange={(event) => update({ startMonth: event.target.value || null })}
-            >
+            <select id="pref-start" className="select" value={preferences.startMonth ?? ''} onChange={(event) => update({ startMonth: event.target.value || null })}>
               <option value="">Not sure yet</option>
               {months.map((month) => (
                 <option key={month} value={month}>
@@ -103,7 +172,7 @@ export function PreferencesForm({ preferences, onChange, errors }: PreferencesFo
             </select>
           </div>
           <div className="field">
-            <label className="field__label field__label--sub" htmlFor="pref-end">
+            <label className="field__label" htmlFor="pref-end">
               End month
             </label>
             <select
@@ -127,39 +196,18 @@ export function PreferencesForm({ preferences, onChange, errors }: PreferencesFo
               </p>
             )}
           </div>
+          <div className="field">
+            <label className="field__label" htmlFor="pref-arrangement">
+              Arrangement
+            </label>
+            <select id="pref-arrangement" className="select" value={preferences.arrangement} onChange={(event) => update({ arrangement: event.target.value as Arrangement })}>
+              <option value="any">No preference</option>
+              <option value="onsite">On-site</option>
+              <option value="remote">Remote</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+          </div>
         </div>
-      </fieldset>
-
-      <div className="field field--narrow">
-        <label className="field__label" htmlFor="pref-arrangement">
-          Work arrangement
-        </label>
-        <select
-          id="pref-arrangement"
-          className="select"
-          value={preferences.arrangement}
-          onChange={(event) => update({ arrangement: event.target.value as Arrangement })}
-        >
-          <option value="any">No preference</option>
-          <option value="onsite">On-site</option>
-          <option value="remote">Remote</option>
-          <option value="hybrid">Hybrid</option>
-        </select>
-      </div>
-
-      <div className="field">
-        <label className="field__label" htmlFor="pref-additional">
-          Additional preferences <span className="field__optional">(optional)</span>
-        </label>
-        <textarea
-          id="pref-additional"
-          className={`textarea${errors.additional ? ' has-error' : ''}`}
-          value={preferences.additional}
-          maxLength={500}
-          onChange={(event) => update({ additional: event.target.value })}
-        />
-        <CharCount length={preferences.additional.length} max={500} />
-      </div>
       </details>
     </section>
   )

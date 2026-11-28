@@ -1,6 +1,9 @@
 import { presetProfile, sampleCandidates, type PresetId } from '../fixtures/demo'
+import { greetingFor } from '../lib/format'
+import { localAssist } from '../lib/writing'
 import {
   schoolName,
+  type AssistRequest,
   type Candidate,
   type DraftRequest,
   type EmailDraft,
@@ -219,50 +222,66 @@ export function createDemoService(preset: PresetId): Service {
         if (!request.reviewConfirmed) {
           throw new ApiError({ code: 'REVIEW_REQUIRED', message: 'Review the match first.', retryable: false }, 409)
         }
+        if (request.motivation.interest.trim().length < 15) {
+          throw new ApiError(
+            { code: 'MOTIVATION_REQUIRED', message: 'Write a sentence about what interests you in this research before asking for a draft.', retryable: false },
+            422,
+          )
+        }
         return sampleDraft(request, candidate, profile)
       })
+    },
+    async assist(request: AssistRequest) {
+      await wait(hooks().stepMs ? 50 : 350)
+      return localAssist(request.action, request.subject, request.body)
     },
   }
 }
 
-function lastName(name: string): string {
-  const parts = name.replace(/^(Prof\.|Dr\.)\s*/, '').trim().split(/\s+/)
-  return parts[parts.length - 1] ?? name
+function sentence(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) return ''
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`
 }
 
-/** Deterministic template so the Demo can show the whole flow without a model. */
+/**
+ * Deterministic draft for the Demo. It only rearranges the student's own notes and profile facts;
+ * anything the student didn't write stays as a bracketed prompt.
+ */
 export function sampleDraft(request: DraftRequest, candidate: Candidate, profile: Profile): EmailDraft {
-  const greeting =
-    candidate.entityType === 'lab' ? `Dear ${candidate.name.replace(' (sample)', '')} team,` : `Dear Professor ${lastName(candidate.name)},`
   const student = profile.major ? `${/^[aeiou]/i.test(profile.major) ? 'an' : 'a'} ${profile.major} student` : 'an undergraduate student'
   const where = profile.institution ? ` at ${profile.institution}` : ''
-  const year = profile.degreeYear ? ` (${profile.degreeYear})` : ''
-  const intro = `I am ${student}${where}${year}, and I am interested in ${profile.preferences.interests.join(' and ').toLowerCase()}.`
-  const topic = candidate.researchSummary.replace(/\.$/, '')
-  const connection = `I was drawn to your work because it ${topic.charAt(0).toLowerCase()}${topic.slice(1)}.`
-  const selected = profile.experiences.filter((exp) => request.selectedExperienceIds.includes(exp.id))
-  const experience = selected.length
-    ? `Relevant to this, ${selected.map((exp) => `I worked as part of “${exp.title}”: ${exp.description.replace(/\.$/, '')}`).join('. Also, ')}.`
-    : 'My coursework so far has made me eager to learn how research in this area is done.'
-  const ask = request.userRequest
-    ? request.userRequest
-    : 'I would be grateful to know whether there might be a way for an undergraduate to get involved.'
-  const availability = request.availability ? `I am available ${request.availability}.` : ''
   const signature = request.signatureName || '[Your name]'
+  const { motivation } = request
+  const topic = request.discussTitles[0]
+  const topicLine = topic
+    ? request.readTitles.includes(topic)
+      ? `I recently read “${topic}”. ${sentence(motivation.interest)}`
+      : `I am interested in your work on “${topic}”. ${sentence(motivation.interest)}`
+    : sentence(motivation.interest)
+  const selected = profile.experiences.filter((exp) => request.selectedExperienceIds.includes(exp.id))
+  const connection =
+    motivation.connection.trim() ||
+    (selected.length ? `[Explain how ${selected.map((exp) => exp.title).join(' and ')} connects to this work.]` : '')
+  const question = motivation.question.trim() || '[Add your question for the professor.]'
+  const availability = request.availability ? `I am available ${request.availability}.` : ''
+  const intro = signature === '[Your name]' ? `I am ${student}${where}.` : `My name is ${signature}, and I am ${student}${where}.`
   const body = [
-    greeting,
+    greetingFor(candidate),
     '',
-    [intro, connection].join(' '),
+    `${intro} ${topicLine}`,
     '',
-    experience,
+    [sentence(connection), sentence(motivation.contribute)].filter(Boolean).join(' '),
     '',
-    [ask, availability].filter(Boolean).join(' '),
+    [sentence(question), availability].filter(Boolean).join(' '),
     '',
-    'Thank you for your time and consideration.',
+    'Thank you for your time.',
     '',
     'Best regards,',
     signature,
-  ].join('\n')
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
   return {
     id: randomId('demo-draft'),
     candidateId: candidate.id,

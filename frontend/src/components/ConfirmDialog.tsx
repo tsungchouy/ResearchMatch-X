@@ -8,10 +8,11 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   onConfirm: () => void
   onCancel: () => void
+  confirmDisabled?: boolean
 }
 
 /** Modal confirmation. Cancel is the default; focus returns to the opener on close. */
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Cancel', onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Cancel', onConfirm, onCancel, confirmDisabled }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -34,7 +35,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
   return (
     <dialog
       ref={ref}
-      className="confirm-dialog"
+      className="confirm-dialog glass-strong"
       aria-labelledby={titleId}
       aria-describedby={children ? bodyId : undefined}
       onCancel={(event) => {
@@ -54,7 +55,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
         <button ref={cancelRef} type="button" className="btn btn-secondary" onClick={onCancel}>
           {cancelLabel}
         </button>
-        <button type="button" className="btn btn-primary" onClick={onConfirm}>
+        <button type="button" className="btn btn-primary" onClick={onConfirm} disabled={confirmDisabled}>
           {confirmLabel}
         </button>
       </div>

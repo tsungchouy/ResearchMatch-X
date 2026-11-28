@@ -7,7 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 Mode = Literal["live", "demo", "cached"]
-Recruitment = Literal["recruiting_stated", "closed_stated", "unknown"]
+Recruitment = Literal["recruiting_stated", "inquiries_welcome", "closed_stated", "unknown"]
+StudentEvidenceKind = Literal[
+    "undergraduate_project", "student_led", "student_coauthored", "lab_participation", "mentorship"
+]
+AssistAction = Literal["clarity", "concise", "grammar", "professionalism"]
 FitLevel = Literal["strong", "partial", "insufficient_evidence"]
 SchoolId = Literal["cmu", "stanford", "uw"]
 Arrangement = Literal["any", "onsite", "remote", "hybrid"]
@@ -47,6 +51,8 @@ class Profile(ApiModel):
     skills: list[str] = Field(default_factory=list, max_length=15)
     experiences: list[Experience] = Field(default_factory=list, max_length=8)
     preferences: Preferences = Field(default_factory=Preferences)
+    # AI-inferred from the resume. Never searched on unless the student moves a term into their interests.
+    suggested_interests: list[str] = Field(default_factory=list, max_length=8)
     confirmed: bool = False
 
 
@@ -99,12 +105,42 @@ class FitReason(ApiModel):
     source_ids: list[str] = Field(default_factory=list)
 
 
+class Publication(ApiModel):
+    id: str
+    title: str
+    year: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    venue: str | None = None
+    relevance: str = ""  # AI interpretation of why it relates to the student
+    source_ids: list[str] = Field(default_factory=list)
+
+
+class StudentEvidence(ApiModel):
+    id: str
+    kind: StudentEvidenceKind
+    text: str
+    source_ids: list[str] = Field(default_factory=list)
+
+
+class Contribution(ApiModel):
+    """An AI-suggested way the student's background could connect. Not a confirmed task or opening."""
+
+    area: str
+    text: str
+    experience_ids: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
+    skills_to_develop: list[str] = Field(default_factory=list)
+
+
 class Candidate(ApiModel):
     id: str
     school_id: SchoolId
     name: str
     entity_type: Literal["faculty", "lab"]
     lab: str | None = None
+    department: str | None = None
+    research_areas: list[str] = Field(default_factory=list)
+    homepage_source_id: str | None = None
     research_summary: str
     fit_level: FitLevel
     fit_reasons: list[FitReason]
@@ -112,6 +148,9 @@ class Candidate(ApiModel):
     recruitment_explanation: str
     recruitment_source_ids: list[str] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
+    publications: list[Publication] = Field(default_factory=list)
+    student_evidence: list[StudentEvidence] = Field(default_factory=list)
+    contributions: list[Contribution] = Field(default_factory=list)
     sources: list[Source]
     mode: Mode = "live"
 
@@ -152,6 +191,20 @@ class JobCreated(ApiModel):
     job_id: str
 
 
+class Motivation(ApiModel):
+    """The student's own notes, written before any drafting help."""
+
+    interest: str = Field(default="", max_length=600)
+    connection: str = Field(default="", max_length=600)
+    contribute: str = Field(default="", max_length=600)
+    question: str = Field(default="", max_length=600)
+
+    @field_validator("interest", "connection", "contribute", "question")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+
 class DraftRequest(ApiModel):
     profile_id: str = Field(pattern=ID_PATTERN)
     profile_version: int = Field(ge=1)
@@ -163,11 +216,34 @@ class DraftRequest(ApiModel):
     signature_name: str = Field(default="", max_length=120)
     availability: str = Field(default="", max_length=160)
     review_confirmed: bool = False
+    motivation: Motivation = Field(default_factory=Motivation)
+    discuss_titles: list[str] = Field(default_factory=list, max_length=6)
+    read_titles: list[str] = Field(default_factory=list, max_length=6)
 
     @field_validator("user_request", "signature_name", "availability")
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
+
+
+class AssistRequest(ApiModel):
+    action: AssistAction
+    subject: str = Field(default="", max_length=200)
+    body: str = Field(min_length=1, max_length=5000)
+
+
+class AssistSuggestion(ApiModel):
+    id: str
+    original: str
+    replacement: str | None = None
+    reason: str
+
+
+class AssistResponse(ApiModel):
+    action: AssistAction
+    summary: str
+    suggestions: list[AssistSuggestion]
+    mode: Mode = "live"
 
 
 class EmailDraft(ApiModel):

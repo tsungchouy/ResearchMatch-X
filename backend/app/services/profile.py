@@ -42,6 +42,7 @@ class ExtractedProfile(BaseModel):
     major: str | None
     skills: list[str]
     experiences: list[ExtractedExperience]
+    suggested_interests: list[str]
 
 
 EXTRACT_INSTRUCTIONS = f"""You turn a student's resume text into a short structured profile.
@@ -58,6 +59,8 @@ Rules:
 - experiences: create one item per named research, project, work or teaching entry, up to 8 items. Keep the role,
   organization/project name and dates in the title when present. The description is a factual summary of at most
   400 characters using the resume's own metrics and achievements. Do not turn club membership into an experience.
+- suggested_interests: up to 5 short research topics (2-6 words) that the resume suggests the student might be
+  interested in. These are your inference, not facts; the student will accept or reject each one.
 """
 
 
@@ -226,6 +229,11 @@ async def extract_profile(gateway: Gateway, text: str) -> Profile:
         for exp in extracted.experiences
         if exp.title.strip()
     ][:8]
+    suggested: list[str] = []
+    for term in extracted.suggested_interests:
+        term = term.strip()[:80]
+        if len(term) >= 2 and term.lower() not in {s.lower() for s in suggested}:
+            suggested.append(term)
     return Profile(
         id=new_id("prof"),
         version=0,
@@ -236,5 +244,6 @@ async def extract_profile(gateway: Gateway, text: str) -> Profile:
         skills=skills[:15],
         experiences=experiences,
         preferences=Preferences(),
+        suggested_interests=suggested[:5],
         confirmed=False,
     )

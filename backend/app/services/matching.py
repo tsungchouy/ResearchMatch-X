@@ -15,13 +15,27 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel
 
 from ..config import School
-from ..schemas import Candidate, FitReason, Profile, Recruitment, Source
+from ..schemas import (
+    Candidate,
+    Contribution,
+    FitReason,
+    Profile,
+    Publication,
+    Recruitment,
+    Source,
+    StudentEvidence,
+    StudentEvidenceKind,
+)
 from .openai_client import RetrievedSource
 
 DATE_PATTERN = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+YEAR_PATTERN = re.compile(r"^\d{4}$")
 HONORIFICS = re.compile(r"^(prof(essor)?|dr|assistant professor|associate professor)\.?\s+", re.IGNORECASE)
 MAX_REASONS = 4
 MAX_UNKNOWNS = 4
+MAX_PUBLICATIONS = 3
+MAX_STUDENT_EVIDENCE = 4
+MAX_CONTRIBUTIONS = 3
 
 
 class OrganizedSource(BaseModel):
@@ -38,10 +52,36 @@ class OrganizedReason(BaseModel):
     source_refs: list[str]
 
 
+class OrganizedPublication(BaseModel):
+    title: str
+    year: str | None
+    authors: list[str]
+    venue: str | None
+    relevance: str
+    source_refs: list[str]
+
+
+class OrganizedStudentEvidence(BaseModel):
+    kind: StudentEvidenceKind
+    text: str
+    source_refs: list[str]
+
+
+class OrganizedContribution(BaseModel):
+    area: str
+    text: str
+    experience_ids: list[str]
+    skills: list[str]
+    skills_to_develop: list[str]
+
+
 class OrganizedCandidate(BaseModel):
     name: str
     entity_type: Literal["faculty", "lab"]
     lab: str | None
+    department: str | None
+    research_areas: list[str]
+    homepage_ref: str | None
     research_summary: str
     fit_level: Literal["strong", "partial", "insufficient_evidence"]
     fit_reasons: list[OrganizedReason]
@@ -52,6 +92,9 @@ class OrganizedCandidate(BaseModel):
     recruitment_source_refs: list[str]
     unknowns: list[str]
     conflicts: list[str]
+    publications: list[OrganizedPublication]
+    student_evidence: list[OrganizedStudentEvidence]
+    contributions: list[OrganizedContribution]
     sources: list[OrganizedSource]
 
 
@@ -167,6 +210,10 @@ def build_candidates(
             continue
 
         recruitment, explanation, recruitment_sids = decide_recruitment(item, resolve)
+        publications = build_publications(cid, item.publications, resolve)
+        student_evidence = build_student_evidence(cid, item.student_evidence, resolve)
+        contributions = build_contributions(item.contributions, profile)
+        homepage = resolve(item.homepage_ref) if item.homepage_ref else None
 
         unknowns = [f"Possible conflict: {text.strip()}" for text in item.conflicts if text.strip()]
         unknowns += [text.strip() for text in item.unknowns if text.strip()]
@@ -181,6 +228,9 @@ def build_candidates(
                 name=name[:160],
                 entity_type=item.entity_type,
                 lab=(item.lab or "").strip()[:160] or None,
+                department=(item.department or "").strip()[:160] or None,
+                research_areas=_clean_list(item.research_areas, 4, 80),
+                homepage_source_id=homepage,
                 research_summary=item.research_summary.strip()[:700],
                 fit_level=item.fit_level,
                 fit_reasons=reasons[:MAX_REASONS],
@@ -188,6 +238,9 @@ def build_candidates(
                 recruitment_explanation=explanation,
                 recruitment_source_ids=recruitment_sids,
                 unknowns=list(dict.fromkeys(unknowns))[:MAX_UNKNOWNS],
+                publications=publications,
+                student_evidence=student_evidence,
+                contributions=contributions,
                 sources=list(sources_by_ref.values()),
                 mode="live",
             )
@@ -199,6 +252,77 @@ def build_candidates(
     if dropped:
         warnings.append(f"{dropped} result(s) from {school.name} were left out because they lacked sources.")
     return candidates, warnings
+
+
+def _clean_list(items: list[str], limit: int, length: int) -> list[str]:
+    cleaned = [item.strip()[:length] for item in items if item.strip()]
+    return list(dict.fromkeys(cleaned))[:limit]
+
+
+def _resolve_all(refs: list[str], resolve: Callable[[str], str | None]) -> list[str]:
+    return list(dict.fromkeys(sid for sid in (resolve(ref) for ref in refs) if sid))
+
+
+def build_publications(
+    cid: str, items: list[OrganizedPublication], resolve: Callable[[str], str | None]
+) -> list[Publication]:
+    """Only publications traceable to a retrieved source are kept."""
+    out: list[Publication] = []
+    for index, item in enumerate(items):
+        sids = _resolve_all(item.source_refs, resolve)
+        title = item.title.strip()
+        if not title or not sids:
+            continue
+        year = (item.year or "").strip()
+        out.append(
+            Publication(
+                id=f"{cid}-pub-{index}",
+                title=title[:300],
+                year=year if YEAR_PATTERN.match(year) else None,
+                authors=_clean_list(item.authors, 8, 80),
+                venue=(item.venue or "").strip()[:160] or None,
+                relevance=item.relevance.strip()[:300],
+                source_ids=sids,
+            )
+        )
+    return out[:MAX_PUBLICATIONS]
+
+
+def build_student_evidence(
+    cid: str, items: list[OrganizedStudentEvidence], resolve: Callable[[str], str | None]
+) -> list[StudentEvidence]:
+    """Student involvement is shown only when a retrieved source backs it."""
+    out: list[StudentEvidence] = []
+    for index, item in enumerate(items):
+        sids = _resolve_all(item.source_refs, resolve)
+        text = item.text.strip()
+        if not text or not sids:
+            continue
+        out.append(StudentEvidence(id=f"{cid}-stu-{index}", kind=item.kind, text=text[:300], source_ids=sids))
+    return out[:MAX_STUDENT_EVIDENCE]
+
+
+def build_contributions(items: list[OrganizedContribution], profile: Profile) -> list[Contribution]:
+    """Suggestions must rest on something the student actually listed."""
+    experience_ids = {exp.id for exp in profile.experiences}
+    skills = {skill.lower(): skill for skill in profile.skills}
+    out: list[Contribution] = []
+    for item in items:
+        exp_ids = [eid for eid in item.experience_ids if eid in experience_ids]
+        matched = [skills[s.strip().lower()] for s in item.skills if s.strip().lower() in skills]
+        if not item.text.strip() or not item.area.strip() or not (exp_ids or matched):
+            continue
+        develop = [s for s in _clean_list(item.skills_to_develop, 2, 60) if s.lower() not in skills]
+        out.append(
+            Contribution(
+                area=item.area.strip()[:60],
+                text=item.text.strip()[:300],
+                experience_ids=list(dict.fromkeys(exp_ids)),
+                skills=list(dict.fromkeys(matched)),
+                skills_to_develop=develop,
+            )
+        )
+    return out[:MAX_CONTRIBUTIONS]
 
 
 def decide_recruitment(

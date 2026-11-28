@@ -1,45 +1,82 @@
 :root {
   color-scheme: light;
-  --canvas: #F5F8FE;
-  --surface: #FFFFFF;
-  --surface-subtle: #F0F3F9;
-  --ink: #202640;
-  --ink-secondary: #525D74;
-  --ink-muted: #626D83;
-  --rule: #DCE3EF;
-  --control-border: #8795AE;
-  --accent: #365B9B;
-  --accent-hover: #28467D;
-  --accent-soft: #EDF2FC;
-  --warning-ink: #755118;
-  --warning-soft: #F5EEDC;
-  --error-ink: #993B32;
-  --error-soft: #F9EDE9;
-  --focus: #365B9B;
-  --radius-sm: 7px;
-  --radius-md: 12px;
-  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --canvas: #f7f7f4;
+  --surface: #ffffff;
+  --surface-subtle: #f1f2ee;
+  --surface-sunken: #ecede8;
+  --ink: #182126;
+  --ink-secondary: #4c565d;
+  --ink-muted: #667078;
+  --rule: #e2e5e5;
+  --rule-strong: #cdd2d2;
+  --control-border: #a9b1b3;
+
+  --navy: #243b53;
+  --navy-hover: #1a2c3f;
+  --navy-soft: #e9eef3;
+  --teal: #326b68;
+  --teal-hover: #275754;
+  --teal-soft: #e6efed;
+
+  --success-ink: #2f6544;
+  --success-soft: #e7f1ea;
+  --info-ink: #2b4f73;
+  --info-soft: #e8eff6;
+  --warning-ink: #7a5414;
+  --warning-soft: #f6efdf;
+  --error-ink: #9a3a2f;
+  --error-soft: #f8ebe7;
+  --neutral-ink: #5a6369;
+  --neutral-soft: #eef0ee;
+
+  --focus: #326b68;
+
+  --font-heading: 'Newsreader Variable', 'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-body: 'Geist Variable', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
 
-  --container: 1400px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(24 33 38 / 0.05);
+  --shadow-md: 0 1px 2px rgb(24 33 38 / 0.04), 0 6px 20px -8px rgb(24 33 38 / 0.12);
+  --shadow-lg: 0 2px 6px rgb(24 33 38 / 0.06), 0 24px 48px -20px rgb(24 33 38 / 0.22);
+
+  /* Glass is reserved for floating chrome: nav, toolbars, trays, popovers and dialogs. */
+  --glass-bg: rgb(255 255 255 / 0.68);
+  --glass-bg-strong: rgb(255 255 255 / 0.86);
+  --glass-border: rgb(255 255 255 / 0.7);
+  --glass-edge: rgb(24 33 38 / 0.08);
+  --glass-blur: saturate(1.6) blur(18px);
+  --glass-fallback: rgb(252 252 250 / 0.98);
+
+  --container: 1180px;
+  --container-wide: 1320px;
+  --reading: 68ch;
   --gutter: 32px;
-  --header-height: 72px;
-  --control-height: 44px;
-  --radius-control: 6px;
-  --measure: 72ch;
-  --transition: 140ms ease;
+  --topbar-height: 64px;
+  --control-height: 42px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --transition: 160ms var(--ease);
 }
 
-@media (max-width: 1199px) {
+@media (max-width: 1099px) {
   :root {
     --gutter: 24px;
   }
@@ -47,12 +84,13 @@
 
 @media (max-width: 767px) {
   :root {
-    --gutter: 20px;
+    --gutter: 18px;
+    --topbar-height: 56px;
   }
 }
 
 @media (max-width: 390px) {
   :root {
-    --gutter: 16px;
+    --gutter: 14px;
   }
 }
