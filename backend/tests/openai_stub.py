@@ -156,6 +156,7 @@ def respond(body: dict[str, Any], fail_domains: set[str] | None = None) -> tuple
             "subject": "Undergraduate research inquiry",
             "body": "Dear Professor Lin,\n\nI am a junior studying Computer Science. (Stub draft for automated tests.)"
             "\n\nBest regards,\n[Your name]",
+            "suggestions": ["Add one concrete detail from a paper you discussed."],
         }
     elif name == "writing_feedback":
         payload = {"summary": "Stub feedback for automated tests.", "suggestions": []}

@@ -7,7 +7,6 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
-  FileText,
   Info,
   ListTree,
   MessageCircleQuestion,
@@ -32,7 +31,16 @@ import { usePrepareOutreach } from '../components/PrepareOutreach'
 import { RecruitmentBadge } from '../components/RecruitmentBadge'
 import { useToast } from '../components/Toast'
 import { displayName, emailText, safeFileName, shortSchool, wordCount } from '../lib/format'
-import { buildOutline, checkReferences, findGenericLanguage, structureChecks, suggestQuestions, localAssist, type Finding } from '../lib/writing'
+import { findDraftClaims, unresolvedChecks } from '../lib/claims'
+import {
+  buildOutline,
+  checkReferences,
+  findGenericLanguage,
+  structureChecks,
+  suggestQuestions,
+  localAssist,
+  type Finding,
+} from '../lib/writing'
 import { createRequestKey, toErrorBody } from '../services/client'
 import { useApp } from '../state/context'
 import { draftJobAvailable, REVIEW_ITEMS, type OutreachStep, type ReviewItem } from '../state/reducer'
@@ -43,8 +51,8 @@ import { schoolName, type AssistAction, type Candidate, type DraftRequest, type 
 const STEPS: { step: OutreachStep; label: string; hint: string }[] = [
   { step: 1, label: 'Research preparation', hint: 'Choose what to discuss' },
   { step: 2, label: 'Your motivation', hint: 'In your own words' },
-  { step: 3, label: 'Write', hint: 'With targeted feedback' },
-  { step: 4, label: 'Review', hint: 'Before you send' },
+  { step: 3, label: 'Write', hint: 'AI draft + your edits' },
+  { step: 4, label: 'Review', hint: 'Verify claims' },
 ]
 
 const MIN_INTEREST = 15
@@ -77,11 +85,11 @@ const PROMPTS: { key: keyof Motivation; label: string; hint: string; placeholder
 ]
 
 const REVIEW_LABEL: Record<ReviewItem, string> = {
-  motivation: 'The email explains my interest in my own words.',
-  references: 'Every paper or project I mention is accurate, and I only say I read what I actually read.',
-  experience: 'My experience is described accurately, without exaggeration.',
-  request: 'My request is clear and respectful, and doesn’t assume there’s an opening.',
-  generic: 'I removed generic phrases I wouldn’t actually say.',
+  motivation: 'Interest sounds like me',
+  references: 'Paper claims are accurate',
+  experience: 'Experience isn’t exaggerated',
+  request: 'Ask doesn’t invent an opening',
+  generic: 'No stock phrases I’d never say',
 }
 
 type ToolId = 'outline' | AssistAction | 'generic' | 'references' | 'questions'
@@ -429,11 +437,15 @@ function WriteStep({
   const [applied, setApplied] = useState<string[]>([])
   const [confirm, setConfirm] = useState<'outline' | 'draft' | null>(null)
   const [draftOpen, setDraftOpen] = useState(false)
+  const [verifiedClaims, setVerifiedClaims] = useState<string[]>([])
   const words = wordCount(draft.body)
   const loading = draft.status === 'loading'
   const hasText = draft.body.trim().length > 0
   const topics = topicTitles(candidate, outreach.discussIds)
   const experiences = profile.experiences.filter((exp) => outreach.selectedExperienceIds.includes(exp.id))
+  const readTitles = (candidate.publications ?? []).filter((pub) => outreach.readIds.includes(pub.id)).map((pub) => pub.title)
+  const claims = findDraftClaims(draft.body, candidate, { readTitles, discussTitles: topics })
+  const pendingClaims = unresolvedChecks(claims, new Set(verifiedClaims))
 
   function edit(patch: { subject?: string; body?: string }) {
     dispatch({ type: 'EDIT_DRAFT', ...patch })
@@ -538,17 +550,29 @@ function WriteStep({
     })
   }
 
+  const noteGaps = draftGaps(outreach.motivation, topics.length > 0)
+  const aiSuggestions = draft.email?.suggestions?.filter(Boolean) ?? []
+  const liveDraftReady = draftJobAvailable(selection.jobId)
+
   async function generate() {
     setConfirm(null)
     const key = createRequestKey()
-    if (!draftJobAvailable(selection.jobId)) {
+    const sessionGone = (code: string) =>
+      code === 'SEARCH_UNAVAILABLE' ||
+      code === 'JOB_NOT_FOUND' ||
+      code === 'CANDIDATE_NOT_FOUND' ||
+      code === 'PROFILE_NOT_CONFIRMED' ||
+      code === 'PROFILE_VERSION_MISMATCH' ||
+      code === 'STALE_SEARCH'
+
+    if (!liveDraftReady) {
+      dispatch({ type: 'DRAFT_START', key })
       dispatch({
         type: 'DRAFT_FAILURE',
         key,
         error: {
           code: 'SEARCH_UNAVAILABLE',
-          message:
-            'This researcher isn’t in a current search result, so draft-from-notes isn’t available. Use Start from my notes and the local writing checks, or run Discover again and open outreach from the new results.',
+          message: 'AI revise needs a current Discover result. Outline only still works locally.',
           retryable: false,
         },
       })
@@ -567,24 +591,23 @@ function WriteStep({
       reviewConfirmed: selection.reviewConfirmed,
       motivation: outreach.motivation,
       discussTitles: topics.slice(0, 6),
-      readTitles: (candidate.publications ?? []).filter((pub) => outreach.readIds.includes(pub.id)).map((pub) => pub.title).slice(0, 6),
+      readTitles,
     }
     dispatch({ type: 'DRAFT_START', key })
     try {
       const email = await service.generateDraft(request, key, candidate, profile)
       dispatch({ type: 'DRAFT_SUCCESS', key, draft: email })
+      setVerifiedClaims([])
       setResult(null)
     } catch (error) {
       const body = toErrorBody(error)
-      const searchGone = body.code === 'JOB_NOT_FOUND' || body.code === 'CANDIDATE_NOT_FOUND'
       dispatch({
         type: 'DRAFT_FAILURE',
         key,
-        error: searchGone
+        error: sessionGone(body.code)
           ? {
               ...body,
-              message:
-                'The search behind this researcher is gone. Local outline and writing checks still work. Run Discover again if you need draft-from-notes.',
+              message: 'Live session expired. Run Discover again for an AI-revised draft. Outline only still works here.',
             }
           : body,
       })
@@ -594,23 +617,87 @@ function WriteStep({
   return (
     <div className="ws-write">
       <section className="ws-panel card card--pad editor" aria-labelledby="workspace-step-title" aria-busy={loading}>
-        <StepTitle sub="Prefer an outline from your notes, then edit. Full AI drafting is optional and secondary.">Write your email</StepTitle>
+        <StepTitle sub="AI revises your notes into a first draft. You steer and verify.">Write your email</StepTitle>
         {!hasText && (
           <div className="start-options">
+            <button
+              type="button"
+              className="start-option start-option--primary"
+              disabled={loading || !liveDraftReady}
+              onClick={() => {
+                if (!interestReady) onGoNotes()
+                else void generate()
+              }}
+            >
+              <Wand2 size={18} aria-hidden="true" />
+              <span>
+                <strong>AI revise from my notes</strong>
+                <span className="muted small">
+                  {!interestReady
+                    ? 'Add interest notes first'
+                    : liveDraftReady
+                      ? 'Polishes your notes into a draft'
+                      : 'Needs a current Discover result'}
+                </span>
+              </span>
+            </button>
             <button type="button" className="start-option" onClick={() => runTool('outline')}>
               <ListTree size={18} aria-hidden="true" />
               <span>
-                <strong>Start from my notes</strong>
-                <span className="muted small">Labeled scaffold from step 2 — you finish the email</span>
+                <strong>Outline only</strong>
+                <span className="muted small">Local scaffold — no LLM</span>
               </span>
             </button>
-            <button type="button" className="start-option" onClick={() => bodyRef.current?.focus()}>
-              <FileText size={18} aria-hidden="true" />
-              <span>
-                <strong>Start from a blank page</strong>
-                <span className="muted small">Write it yourself, then ask for feedback</span>
+          </div>
+        )}
+        {!hasText && interestReady && noteGaps.length > 0 && (
+          <p className="field__hint gap-hint">
+            Might strengthen:{' '}
+            {noteGaps.map((gap, index) => (
+              <span key={gap}>
+                {index > 0 ? ' · ' : ''}
+                {gap}
               </span>
+            ))}
+            .{' '}
+            <button type="button" className="btn-text btn-text--sm" onClick={onGoNotes}>
+              Add in notes
             </button>
+          </p>
+        )}
+        {hasText && aiSuggestions.length > 0 && !draft.edited && (
+          <details className="disclosure draft-suggestions">
+            <summary>Suggestions ({aiSuggestions.length})</summary>
+            <ul className="draft-suggestions__list">
+              {aiSuggestions.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+            <button type="button" className="btn-text btn-text--sm" onClick={onGoNotes}>
+              Edit notes, then regenerate
+            </button>
+          </details>
+        )}
+        {hasText && pendingClaims.length > 0 && (
+          <div className="claim-box">
+            <p className="claim-box__title">
+              Check {pendingClaims.length} claim{pendingClaims.length === 1 ? '' : 's'}
+            </p>
+            <ul className="claim-list">
+              {pendingClaims.map((claim) => (
+                <li key={claim.id}>
+                  <q>{claim.span}</q>
+                  <span className="muted small">{claim.reason}</span>
+                  <button
+                    type="button"
+                    className="btn-text btn-text--sm"
+                    onClick={() => setVerifiedClaims((ids) => (ids.includes(claim.id) ? ids : [...ids, claim.id]))}
+                  >
+                    Verified
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {draft.email && draft.stale && (
@@ -618,23 +705,21 @@ function WriteStep({
             <p>Keep editing, or ask for a new draft from your notes below.</p>
           </InlineAlert>
         )}
-        {draft.error && (
+        {draft.error && draft.error.message && (
           <InlineAlert
             tone="error"
             title="The draft couldn’t be written."
             actions={
-              draft.error.code === 'SEARCH_UNAVAILABLE' ||
-              draft.error.code === 'JOB_NOT_FOUND' ||
-              draft.error.code === 'CANDIDATE_NOT_FOUND' ? (
-                <Link to="/discover" className="btn-text">
-                  Go to Discover
+              ['SEARCH_UNAVAILABLE', 'JOB_NOT_FOUND', 'CANDIDATE_NOT_FOUND', 'PROFILE_NOT_CONFIRMED', 'PROFILE_VERSION_MISMATCH', 'STALE_SEARCH'].includes(
+                draft.error.code,
+              ) ? (
+                <Link to="/profile" className="btn-text">
+                  Discover again
                 </Link>
               ) : undefined
             }
           >
-            <p>
-              {draft.error.message} {hasText ? 'Your current text is unchanged.' : 'Start from my notes still works.'}
-            </p>
+            <p>{draft.error.message}</p>
           </InlineAlert>
         )}
         <div className="field">
@@ -760,25 +845,22 @@ function WriteStep({
         <div className="ws-tools__card card ws-draft">
           <button type="button" className="disclosure-btn" aria-expanded={draftOpen} aria-controls="draft-from-notes" onClick={() => setDraftOpen((open) => !open)}>
             <Wand2 size={15} aria-hidden="true" />
-            Need a first draft?
+            Regenerate draft
           </button>
           {draftOpen && (
             <div id="draft-from-notes" className="ws-draft__body">
-              <p className="small">
-                Secondary option. Prefer writing from the outline above. A draft only rearranges your step 2 notes and chosen topics, keeps your wording where
-                possible, and leaves [brackets] for gaps. It won’t invent experiences or claim you read papers you didn’t mark.
-              </p>
-              {!draftJobAvailable(selection.jobId) && (
+              <p className="small">Rebuilds from your notes and topics. Check flagged claims after.</p>
+              {!liveDraftReady && (
                 <p className="field__hint">
-                  Draft-from-notes needs a current Discover result.{' '}
+                  AI revise needs a current result.{' '}
                   <Link to="/discover" className="btn-text btn-text--sm">
-                    Go to Discover
+                    Discover again
                   </Link>
                 </p>
               )}
               {!interestReady ? (
                 <p className="field__hint">
-                  First, write what interests you about this research.{' '}
+                  Add interest notes first.{' '}
                   <button type="button" className="btn-text btn-text--sm" onClick={onGoNotes}>
                     Go to your notes
                   </button>
@@ -787,10 +869,10 @@ function WriteStep({
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  disabled={loading || !draftJobAvailable(selection.jobId)}
+                  disabled={loading || !liveDraftReady}
                   onClick={() => (hasText ? setConfirm('draft') : void generate())}
                 >
-                  {loading ? 'Organizing your notes…' : 'Draft from my notes'}
+                  {loading ? 'Revising…' : 'AI revise from notes'}
                 </button>
               )}
             </div>
@@ -818,16 +900,27 @@ function ReviewStep({ candidate, profileName, onBack }: { candidate: Candidate; 
   const toast = useToast()
   const { outreach, draft } = state
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [verifiedClaims, setVerifiedClaims] = useState<string[]>([])
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const signature = outreach.signatureName || profileName
   const checks = useMemo(() => structureChecks(draft.subject, draft.body, signature), [draft.subject, draft.body, signature])
+  const topics = useMemo(() => topicTitles(candidate, outreach.discussIds), [candidate, outreach.discussIds])
+  const readTitles = useMemo(
+    () => (candidate.publications ?? []).filter((pub) => outreach.readIds.includes(pub.id)).map((pub) => pub.title),
+    [candidate.publications, outreach.readIds],
+  )
+  const claims = useMemo(
+    () => findDraftClaims(draft.body, candidate, { readTitles, discussTitles: topics }),
+    [draft.body, candidate, readTitles, topics],
+  )
+  const pendingClaims = unresolvedChecks(claims, new Set(verifiedClaims))
   const refWarnings = useMemo(
     () => checkReferences(`${draft.subject}\n${draft.body}`, candidate, outreach.readIds).filter((finding) => finding.tone === 'warning'),
     [draft.subject, draft.body, candidate, outreach.readIds],
   )
   const allReviewed = REVIEW_ITEMS.every((item) => outreach.review[item])
   const hasText = draft.body.trim().length > 0
-  const ready = allReviewed && hasText
+  const ready = allReviewed && hasText && pendingClaims.length === 0
   const record = findRecord(tracker.records, candidate.id, candidate.mode)
   const trackerState = !record ? 'unsaved' : record.subject === draft.subject && record.body === draft.body ? 'saved' : 'changed'
 
@@ -865,11 +958,11 @@ function ReviewStep({ candidate, profileName, onBack }: { candidate: Candidate; 
 
   return (
     <section className="ws-panel card card--pad" aria-labelledby="workspace-step-title">
-      <StepTitle sub="A last look before it leaves your hands. There’s no score here: you decide when it sounds like you.">Authenticity review</StepTitle>
+      <StepTitle sub="Verify flagged claims, then take the email with you.">Review</StepTitle>
 
       {!hasText ? (
         <InlineAlert tone="info">
-          <p>There’s no email to review yet. Go back to write it.</p>
+          <p>No email yet — go back to Write.</p>
         </InlineAlert>
       ) : (
         <div className="review-grid">
@@ -880,30 +973,42 @@ function ReviewStep({ candidate, profileName, onBack }: { candidate: Candidate; 
             <pre className="review-preview__body">{draft.body}</pre>
           </div>
           <div className="review-checks">
-            <h3 className="mini-title">Automatic checks</h3>
+            {pendingClaims.length > 0 && (
+              <div className="claim-box">
+                <p className="claim-box__title">Needs your check</p>
+                <ul className="claim-list">
+                  {pendingClaims.map((claim) => (
+                    <li key={claim.id}>
+                      <q>{claim.span}</q>
+                      <span className="muted small">{claim.reason}</span>
+                      <button
+                        type="button"
+                        className="btn-text btn-text--sm"
+                        onClick={() => setVerifiedClaims((ids) => (ids.includes(claim.id) ? ids : [...ids, claim.id]))}
+                      >
+                        Verified
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <ul className="check-list check-list--status">
               {checks.map((check) => (
                 <li key={check.id} className={check.passed ? 'is-pass' : 'is-todo'}>
                   {check.passed ? <CircleCheck size={14} aria-hidden="true" /> : <CircleDashed size={14} aria-hidden="true" />}
                   {check.label}
-                  <span className="visually-hidden">{check.passed ? ' (passed)' : ' (needs attention)'}</span>
                 </li>
               ))}
             </ul>
             {refWarnings.length > 0 && (
-              <InlineAlert tone="warning" title="Reference check">
-                <ul className="plain-list">
-                  {refWarnings.map((finding) => (
-                    <li key={finding.id}>
-                      {finding.original && <q>{finding.original}</q>} {finding.reason}
-                    </li>
-                  ))}
-                </ul>
-              </InlineAlert>
+              <p className="muted small">
+                {refWarnings.length} reference warning{refWarnings.length === 1 ? '' : 's'} — edit in Write if needed.
+              </p>
             )}
 
             <fieldset className="fieldset">
-              <legend className="mini-title">Your review</legend>
+              <legend className="mini-title">Confirm</legend>
               <div className="check-rows">
                 {REVIEW_ITEMS.map((item) => (
                   <label key={item} className="check-row">
@@ -929,18 +1034,23 @@ function ReviewStep({ candidate, profileName, onBack }: { candidate: Candidate; 
             {trackerState === 'saved' ? 'Saved to tracker' : trackerState === 'changed' ? 'Update tracker copy' : 'Save to tracker'}
           </button>
         </div>
-        {!ready && hasText && <p className="muted small">Tick all five review items to copy, download or save.</p>}
+        {!ready && hasText && (
+          <p className="muted small">
+            {pendingClaims.length ? `Verify ${pendingClaims.length} claim${pendingClaims.length === 1 ? '' : 's'}, then ` : ''}
+            confirm the checklist to copy or save.
+          </p>
+        )}
         {copyState === 'failed' && (
           <InlineAlert tone="warning">
-            <p>Couldn’t copy automatically. Select the text in the preview and copy it manually.</p>
+            <p>Copy failed — select the preview and copy manually.</p>
           </InlineAlert>
         )}
         {record && (
           <p className="muted small">
-            In your tracker · {STATUS_LABEL[record.status]}. <Link to="/tracker">Open tracker</Link>
+            Tracker · {STATUS_LABEL[record.status]}. <Link to="/tracker">Open</Link>
           </p>
         )}
-        <p className="finish__note">ResearchMatch never sends email. Send it yourself from your university account when you’re ready.</p>
+        <p className="finish__note">Never sends email for you.</p>
       </div>
       <StepNav onBack={onBack} />
     </section>
@@ -952,6 +1062,16 @@ function topicTitles(candidate: Candidate, ids: string[]): string[] {
   return ids
     .map((id) => (id.startsWith('area:') ? id.slice(5) : pubs.find((pub) => pub.id === id)?.title))
     .filter((title): title is string => Boolean(title))
+}
+
+/** Short tags for notes that would strengthen an AI revise pass. */
+function draftGaps(motivation: Motivation, hasTopic: boolean): string[] {
+  const gaps: string[] = []
+  if (motivation.connection.trim().length < 12) gaps.push('connection')
+  if (motivation.contribute.trim().length < 8) gaps.push('what you’d contribute')
+  if (motivation.question.trim().length < 8) gaps.push('your question')
+  if (hasTopic && motivation.interest.trim().length < 40) gaps.push('one concrete detail from the topic')
+  return gaps.slice(0, 3)
 }
 
 function shortTopic(title: string): string {

@@ -16,6 +16,7 @@ import { Link, useParams } from 'react-router'
 import { usePageHeading } from '../app/usePageHeading'
 import { EvidenceTag } from '../components/EvidenceTag'
 import { JourneyProgress } from '../components/JourneyProgress'
+import { MatchScoreBadge } from '../components/MatchScore'
 import { usePrepareOutreach } from '../components/PrepareOutreach'
 import { RecruitmentBadge } from '../components/RecruitmentBadge'
 import { SourceChips } from '../components/SourceChips'
@@ -409,15 +410,12 @@ function ResearcherProfile({ candidate, profile }: { candidate: Candidate; profi
             <summary className="glance__summary">
               <span className="mini-title">At a glance</span>
               <span className="muted small glance__summary-meta">
-                {FIT_LABEL[candidate.fitLevel]} · {RECRUITMENT_LABEL[candidate.recruitment]}
+                {RECRUITMENT_LABEL[candidate.recruitment]}
               </span>
             </summary>
             <div className="glance__body">
+              <MatchScoreBadge candidate={candidate} details />
               <dl className="glance__list">
-                <div>
-                  <dt>Research overlap</dt>
-                  <dd>{FIT_LABEL[candidate.fitLevel]}</dd>
-                </div>
                 <div>
                   <dt>Opportunity</dt>
                   <dd>
@@ -425,21 +423,19 @@ function ResearcherProfile({ candidate, profile }: { candidate: Candidate; profi
                   </dd>
                 </div>
                 <div>
-                  <dt>Student involvement</dt>
-                  <dd>{evidence.length ? `${evidence.length} documented record${evidence.length === 1 ? '' : 's'}` : 'Not verified'}</dd>
+                  <dt>Students</dt>
+                  <dd>{evidence.length ? `${evidence.length} verified` : 'Not verified'}</dd>
                 </div>
                 <div>
                   <dt>Evidence</dt>
                   <dd>
-                    {candidate.sources.length} source{candidate.sources.length === 1 ? '' : 's'} · {publications.length} publication
-                    {publications.length === 1 ? '' : 's'}
+                    {candidate.sources.length} src · {publications.length} pub
                   </dd>
                 </div>
               </dl>
               <button type="button" className="btn btn-primary btn-block" onClick={() => request(candidate)}>
                 Prepare outreach
               </button>
-              <p className="muted small">You’ll write your own motivation first. Nothing is generated automatically.</p>
             </div>
           </details>
         </aside>

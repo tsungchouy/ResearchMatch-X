@@ -10,7 +10,7 @@ import { InlineAlert } from '../components/InlineAlert'
 import { JourneyProgress } from '../components/JourneyProgress'
 import { PageHeader } from '../components/PageHeader'
 import { ResearcherCard } from '../components/ResearcherCard'
-import { FIT_HELP, joinList, RECRUITMENT_LABEL, RECRUITMENT_ORDER, shortSchool } from '../lib/format'
+import { joinList, RECRUITMENT_LABEL, RECRUITMENT_ORDER, shortSchool } from '../lib/format'
 import { orderCandidates } from '../lib/ranking'
 import { createRequestKey, toErrorBody } from '../services/client'
 import { useApp } from '../state/context'
@@ -44,6 +44,7 @@ export function DiscoverPage() {
   const [refineSchools, setRefineSchools] = useState<SchoolId[]>(profile.preferences.schools)
   const [confirmRefine, setConfirmRefine] = useState(false)
   const { run: runSearch, submitting, error: refineError } = useRunSearch()
+  const searchError = actionError ?? refineError
 
   const searchedSchools =
     (job ?? displayed)?.schools ??
@@ -92,15 +93,10 @@ export function DiscoverPage() {
   }
 
   async function searchAgain() {
-    setBusy(true)
     setActionError(null)
-    try {
-      const { jobId } = await service.startSearch(profile, createRequestKey())
-      dispatch({ type: 'SEARCH_STARTED', jobId, profileId: profile.id, profileVersion: profile.version, mode: state.mode })
-    } catch (error) {
-      setActionError(toErrorBody(error))
-    } finally {
-      setBusy(false)
+    const ok = await runSearch(profile, false)
+    if (!ok) {
+      // useRunSearch already surfaces confirm/start errors; mirror them for the Discover alert.
     }
   }
 
@@ -221,16 +217,16 @@ export function DiscoverPage() {
           <h2 className="section-title">Search cancelled.</h2>
           <p className="muted">No results were kept from this search.</p>
           <div className="action-row">
-            <button type="button" className="btn btn-primary" onClick={searchAgain} disabled={busy}>
-              Search again
+            <button type="button" className="btn btn-primary" onClick={searchAgain} disabled={busy || submitting}>
+              {submitting ? 'Starting…' : 'Search again'}
             </button>
             <Link to="/profile" className="btn btn-ghost">
               Edit preferences
             </Link>
           </div>
-          {actionError && (
+          {searchError && (
             <InlineAlert tone="error">
-              <p>{actionError.message}</p>
+              <p>{searchError.message}</p>
             </InlineAlert>
           )}
         </div>
@@ -298,7 +294,7 @@ export function DiscoverPage() {
             <div className="refine__inner">
               <div className="refine__col">
                 <h2 className="mini-title">What matters most to you?</h2>
-                <p className="muted small">This only changes the order of results. We don’t calculate a match percentage.</p>
+                <p className="muted small">Reorders results. Match scores stay the same.</p>
                 <div className="priority-rows">
                   {PRIORITY_ROWS.map(({ key, label }) => (
                     <div key={key} className="priority-row" role="group" aria-label={label}>
@@ -471,9 +467,8 @@ export function DiscoverPage() {
         <details className="disclosure about-results">
           <summary>How to read these results</summary>
           <ul className="plain-list">
-            <li>{FIT_HELP}</li>
-            <li>“Why you might consider them” is an AI interpretation that links your profile to the cited pages. Open the sources to check it.</li>
-            <li>Recruitment status only reflects what a source page says. Unknown is the most common and honest answer.</li>
+            <li>Match score = research fit from sourced signals (open Why). Not admission odds.</li>
+            <li>Recruitment is separate and only what a page states.</li>
             {displayed.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}

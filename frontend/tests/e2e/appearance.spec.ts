@@ -45,7 +45,7 @@ test('light academic theme holds in dark OS settings, captures key screens, and 
   await writeMotivation(page)
   await page.screenshot({ path: testInfo.outputPath('08-outreach-motivation-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Start writing' }).click()
-  await page.getByRole('button', { name: /Start from my notes/ }).click()
+  await page.getByRole('button', { name: /Outline only/ }).click()
   await page.getByRole('button', { name: 'Check research references' }).click()
   await page.screenshot({ path: testInfo.outputPath('09-outreach-write-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Review', exact: true }).click()

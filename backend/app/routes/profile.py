@@ -37,8 +37,10 @@ async def extract(
 
 @router.post("/confirm", response_model=Profile)
 async def confirm(body: ConfirmProfileRequest, session: Session = Depends(get_session)) -> Profile:
+    # In-memory sessions are wiped on server restart. If the browser still has a full
+    # profile, re-seed it here instead of forcing the student to re-upload.
     if body.id not in session.drafts and body.id not in session.confirmed:
-        raise AppError("PROFILE_NOT_FOUND", "This profile is no longer available. Start over.", status=404)
+        session.drafts[body.id] = Profile.model_validate({**body.model_dump(), "confirmed": False, "version": 0})
     previous = session.confirmed.get(body.id)
     data = body.model_dump()
     data.update(version=(previous.version + 1) if previous else 1, confirmed=True)

@@ -962,22 +962,78 @@ a.journey__link:visited {
   font-size: 12.5px;
 }
 
-.r-card__why {
-  max-width: var(--reading);
+.r-card__score-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
-.r-card__why-label {
-  font-size: 12px;
+.match-score {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.match-score__pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--navy-soft);
+  color: var(--navy);
+  border: 1px solid transparent;
+}
+
+.match-score__n {
+  font-family: var(--font-heading);
+  font-size: 22px;
   font-weight: 600;
-  color: var(--ink-muted);
-  letter-spacing: 0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-score__lbl {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.match-score__why > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  list-style: none;
+}
+
+.match-score__why > summary::-webkit-details-marker {
+  display: none;
+}
+
+.match-score__why ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.match-score__why li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 13px;
 }
 
 .r-card__why-text {
-  margin-top: 2px;
-  font-size: 15.5px;
-  line-height: 1.55;
+  margin: 0;
+  max-width: var(--reading);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
 }
 
 .signal-list {
@@ -2135,6 +2191,53 @@ a.journey__link:visited {
 .start-option > span {
   display: grid;
   gap: 2px;
+}
+
+.start-option--primary {
+  border-color: var(--navy);
+  background: var(--navy-soft);
+}
+
+.gap-hint {
+  margin: 0;
+}
+
+.draft-suggestions {
+  margin: 0;
+}
+
+.draft-suggestions__list {
+  margin: var(--space-2) 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+}
+
+.claim-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+}
+
+.claim-box__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.claim-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.claim-list li {
+  display: grid;
+  gap: 2px;
+  font-size: 13.5px;
 }
 
 .ws-tools {

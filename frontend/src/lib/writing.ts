@@ -177,6 +177,63 @@ export function buildOutline({ profile, candidate, motivation, experiences, topi
   ].join('\n')
 }
 
+export interface LocalDraftInput extends OutlineInput {
+  readTitles?: string[]
+  availability?: string
+}
+
+/**
+ * Turns the student’s notes into a full first draft locally (no server).
+ * Used for Demo and when the Live session has expired.
+ */
+export function buildDraftFromNotes({
+  profile,
+  candidate,
+  motivation,
+  experiences,
+  topics,
+  signature,
+  readTitles = [],
+  availability = '',
+}: LocalDraftInput): { subject: string; body: string } {
+  const role = [profile.degreeYear?.replace(/^BS,?\s*/i, ''), profile.major ? `${profile.major} student` : 'undergraduate student']
+    .filter(Boolean)
+    .join(' ')
+  const intro = `I am ${signature || '[your name]'}, a ${role}${profile.institution ? ` at ${profile.institution}` : ''}.`
+  const topic = topics[0]
+  const topicLine = topic
+    ? readTitles.some((title) => title.toLowerCase() === topic.toLowerCase())
+      ? `I recently read “${topic}”. ${asSentence(motivation.interest)}`.trim()
+      : `I am writing because of your work on “${topic}”. ${asSentence(motivation.interest)}`.trim()
+    : asSentence(motivation.interest)
+  const connection =
+    asSentence(motivation.connection) ||
+    (experiences.length ? `[How ${experiences.map((exp) => exp.title).join(' / ')} connects to this work.]` : '')
+  const contribute = asSentence(motivation.contribute)
+  const question = asSentence(motivation.question, '?') || '[Your clear question for the professor.]'
+  const avail = availability.trim() ? asSentence(`I am available ${availability.trim()}`) : ''
+  const body = [
+    greetingFor(candidate),
+    '',
+    `${intro} ${topicLine}`.trim(),
+    '',
+    [connection, contribute].filter(Boolean).join(' '),
+    '',
+    [question, avail].filter(Boolean).join(' '),
+    '',
+    'Thank you for your time.',
+    '',
+    'Best regards,',
+    signature || '[Your name]',
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+  return {
+    subject: topic ? `Undergraduate interest in ${topic.split(':')[0]!}` : `Undergraduate interest in your research`,
+    body,
+  }
+}
+
 /** Question ideas tied to documented evidence. The student picks one and rewrites it. */
 export function suggestQuestions(candidate: Candidate, topicTitles: string[]): string[] {
   const questions: string[] = []

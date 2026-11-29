@@ -15,6 +15,7 @@ ResearchMatch Phase 2 responds to HAI critique by shifting the product from an A
 | Profile provenance matters | Distinguish resume-extracted, AI-inferred (accepted), and student-edited fields. | `OriginTag` / legend on My Research Profile; suggested interests stay separate until the student accepts them. |
 | Visual: modern academic, not neon / purple AI chrome | Editorial light canvas, navy/teal accents, serif headings + Geist body; glass only on chrome. | Tokens and glass fallbacks (`styles/tokens.css`, `components.css`, `pages.css`). Fonts: Newsreader Variable, Geist Variable (OFL). Motion respects `prefers-reduced-motion`. |
 | Follow-up polish after Phase 2 critique prep | Clearer local vs AI writing tools; labeled note scaffolds; saved-only draft blocked with Discover path; lighter motion; mobile glance collapsed by default; route code-splitting. | `OutreachPage` tool groups + draft job gate; `buildOutline` section labels; `jobIdFor` / `draftJobAvailable`; `ResearcherCard` without list layout animation; lazy routes in `router.tsx` / `guards.tsx`. |
+| Want Simplify-like match score + AI drafts with student double-check; UI stays sparse | Transparent 0–100 match from sourced signals (Why breakdown); Write leads with draft-from-direction; flagged claims must be Verified before copy. | `matchScore` + `MatchScoreBadge`; `findDraftClaims` + Review/Write claim box; shorter review copy; `.cursor/rules/sparse-ui.mdc`. |
 
 ## What we deliberately did not build
 

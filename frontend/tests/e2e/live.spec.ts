@@ -73,8 +73,8 @@ test.describe('Live mode against the local OpenAI stub', () => {
     await page.getByRole('button', { name: /Your motivation/ }).click()
     await writeMotivation(page)
     await page.getByRole('button', { name: 'Start writing' }).click()
-    await page.getByRole('button', { name: 'Need a first draft?' }).click()
-    await page.getByRole('button', { name: 'Draft from my notes' }).click()
+    await page.getByRole('button', { name: 'Regenerate draft' }).click()
+    await page.getByRole('button', { name: 'AI revise from notes' }).click()
     await expect(page.getByLabel('Email', { exact: true })).toHaveValue(/Stub draft for automated tests/)
 
     await page.getByRole('button', { name: 'Improve clarity' }).click()

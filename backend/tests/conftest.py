@@ -190,7 +190,11 @@ class FakeGateway:
             return OrganizedSchool.model_validate(organized_for(ids))
         if model is DraftOut:
             self.draft_inputs.append(input)
-            return DraftOut(subject="Undergraduate research inquiry", body="Dear Professor Rivera,\n\nHello. Contact me at a@b.com.")
+            return DraftOut(
+                subject="Undergraduate research inquiry",
+                body="Dear Professor Rivera,\n\nHello. Contact me at a@b.com.",
+                suggestions=["Add one concrete detail from a paper you discussed."],
+            )
         if model is FeedbackOut:
             return FeedbackOut(
                 summary="Two sentences could be tighter.",

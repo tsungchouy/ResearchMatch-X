@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { presetProfile, sampleCandidates } from '../fixtures/demo'
-import { buildOutline, checkReferences, findGenericLanguage } from './writing'
+import { buildDraftFromNotes, buildOutline, checkReferences, findGenericLanguage } from './writing'
 
 const profile = presetProfile('alex', 'p')
 const candidate = sampleCandidates('alex', ['cmu', 'stanford', 'uw'], [], '2026-10-17T00:00:00Z').find((c) => c.publications?.length)!
@@ -17,6 +17,29 @@ describe('buildOutline', () => {
   it('leaves bracketed prompts for empty notes instead of inventing text', () => {
     const outline = buildOutline({ profile, candidate, motivation, experiences: [], topics: [], signature: 'Alex' })
     expect(outline).toMatch(/How this connects to my background:\n\[How does it connect to your experience or goals\?\]/)
+  })
+})
+
+describe('buildDraftFromNotes', () => {
+  it('turns filled notes into a continuous email body', () => {
+    const draft = buildDraftFromNotes({
+      profile,
+      candidate,
+      motivation: {
+        interest: 'how readers judge summaries',
+        connection: 'my class project had the same issue',
+        contribute: 'learn study design',
+        question: 'can undergraduates help',
+      },
+      experiences: [],
+      topics: [candidate.publications![0]!.title],
+      signature: 'Alex',
+      readTitles: [candidate.publications![0]!.title],
+    })
+    expect(draft.body).toContain('Dear')
+    expect(draft.body).toContain('How readers judge summaries.')
+    expect(draft.body).toContain('My class project had the same issue.')
+    expect(draft.body).not.toContain('What draws me to this research:')
   })
 })
 

@@ -1,0 +1,12 @@
+---
+description: Keep ResearchMatch UI sparse — short copy, no text piles
+alwaysApply: true
+---
+
+# Sparse UI
+
+- Prefer short labels and one-line helpers over paragraphs.
+- Do not stack multiple explanatory blocks in the same viewport.
+- Put detail behind disclosure (“Why”, “Sources”) instead of inline essays.
+- Match scores and AI draft claims should show numbers/tags first; explanations expand on demand.
+- When adding UI for outreach or discover, default to compact controls, not instructional walls of text.

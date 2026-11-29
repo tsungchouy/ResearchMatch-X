@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { openProfile, prepareOutreach, setHooks, startDemoSearch } from './helpers'
+import { openProfile, prepareOutreach, setHooks, startDemoSearch, verifyClaims } from './helpers'
 
 async function reviewedEmail(page: Page) {
   await setHooks(page, { stepMs: 200 })
@@ -11,7 +11,8 @@ async function reviewedEmail(page: Page) {
   await page.getByLabel('Subject').fill('Undergraduate interest in LLM evaluation')
   await page.getByLabel('Email', { exact: true }).fill('Dear Professor Okafor-Lind,\n\nMy own words.\n\nAlex Morgan')
   await page.getByRole('navigation', { name: 'Outreach steps' }).getByRole('button', { name: /Review/ }).click()
-  await expect(page.getByRole('heading', { name: 'Authenticity review' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
+  await verifyClaims(page)
   for (const box of await page.locator('.review-checks input[type="checkbox"]').all()) await box.check()
 }
 
@@ -28,7 +29,7 @@ test('save a reviewed email, track its status, and keep it after reload', async 
   await page.getByRole('navigation', { name: 'Outreach steps' }).getByRole('button', { name: /Review/ }).click()
   await page.getByRole('button', { name: 'Update tracker copy' }).click()
   await expect(page.getByRole('button', { name: 'Saved to tracker' })).toBeVisible()
-  await page.getByRole('link', { name: 'Open tracker' }).click()
+  await page.getByRole('link', { name: /^Open$/ }).click()
 
   await expect(page).toHaveURL(/\/tracker$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Outreach tracker' })).toBeFocused()

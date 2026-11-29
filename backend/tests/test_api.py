@@ -145,6 +145,27 @@ def test_search_requires_current_confirmed_version(client):
     assert unknown.json()["error"]["code"] == "PROFILE_NOT_CONFIRMED"
 
 
+def test_confirm_reseeds_after_session_loss_then_search_works(client):
+    """Browser still has a profile after the server forgot the session (restart)."""
+    original = extract_and_confirm(client, new_session())
+    fresh = new_session()
+    missing = client.post(
+        "/api/search", json={"profileId": original["id"], "profileVersion": original["version"]}, headers=fresh
+    )
+    assert missing.json()["error"]["code"] == "PROFILE_NOT_CONFIRMED"
+
+    restored = client.post("/api/profile/confirm", json=original, headers=fresh)
+    assert restored.status_code == 200, restored.text
+    profile = restored.json()
+    assert profile["confirmed"] is True
+    assert profile["version"] == 1
+
+    started = client.post(
+        "/api/search", json={"profileId": profile["id"], "profileVersion": profile["version"]}, headers=fresh
+    )
+    assert started.status_code == 202, started.text
+
+
 def test_idempotent_search_does_not_create_duplicate_jobs(client, gateway):
     headers = new_session() | {"Idempotency-Key": "key-1"}
     profile = extract_and_confirm(client, headers)
@@ -286,6 +307,8 @@ def test_draft_generation_and_guards(client):
     assert draft["candidateId"] == job["candidates"][0]["id"]
     assert "[Your name]" in draft["body"]
     assert "a@b.com" not in draft["body"]
+    assert isinstance(draft.get("suggestions"), list)
+    assert draft["suggestions"]
 
     unreviewed = client.post("/api/draft", json=_draft_payload(profile, job, reviewConfirmed=False), headers=headers)
     assert unreviewed.json()["error"]["code"] == "REVIEW_REQUIRED"

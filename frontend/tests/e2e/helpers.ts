@@ -72,6 +72,14 @@ export async function writeMotivation(page: Page) {
   await page.getByLabel('What do you want to ask?').fill('whether undergraduates can help with evaluation studies next summer')
 }
 
+/** Marks every “Needs your check” claim as verified. */
+export async function verifyClaims(page: Page) {
+  const button = page.getByRole('button', { name: 'Verified' })
+  while ((await button.count()) > 0) {
+    await button.first().click()
+  }
+}
+
 export async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)

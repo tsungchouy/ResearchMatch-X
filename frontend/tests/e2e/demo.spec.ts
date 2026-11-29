@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { chooseSample, enterDemo, openProfile, prepareOutreach, setHooks, startDemoSearch, writeMotivation } from './helpers'
+import { chooseSample, enterDemo, openProfile, prepareOutreach, setHooks, startDemoSearch, verifyClaims, writeMotivation } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await setHooks(page, { stepMs: 250 })
@@ -35,7 +35,8 @@ test('Alex: profile → discover → explore and compare → prepare outreach, w
   await expect(page.getByText('5 researchers', { exact: true })).toBeVisible()
   await expect(page.getByText(/Sample data: these researchers, labs, publications and sources are fictional/)).toBeVisible()
   await expect(page.getByText(/\d+\s?%/)).toHaveCount(0)
-  await expect(page.locator('.r-card').first().getByText('Why you might consider them')).toBeVisible()
+  await expect(page.locator('.r-card').first().getByText('match')).toBeVisible()
+  await expect(page.locator('.r-card').first().getByText('Why')).toBeVisible()
 
   // Filters and their empty state.
   await page.getByLabel('Recruitment status').selectOption('closed_stated')
@@ -56,7 +57,7 @@ test('Alex: profile → discover → explore and compare → prepare outreach, w
 
   // Refine: priorities only reorder, and say so.
   await page.getByRole('button', { name: 'Refine' }).click()
-  await expect(page.getByText('This only changes the order of results. We don’t calculate a match percentage.')).toBeVisible()
+  await expect(page.getByText('Reorders results. Match scores stay the same.')).toBeVisible()
   const students = page.getByRole('group', { name: 'Documented work with students' })
   await students.getByRole('button', { name: 'More' }).click()
   await expect(students.getByRole('button', { name: 'More' })).toHaveAttribute('aria-pressed', 'true')
@@ -122,8 +123,8 @@ test('Alex: profile → discover → explore and compare → prepare outreach, w
   await writeMotivation(page)
   await page.getByRole('button', { name: 'Start writing' }).click()
 
-  // Step 3: an outline from the notes, then targeted feedback on the student's text.
-  await page.getByRole('button', { name: /Start from my notes/ }).click()
+  // Step 3: outline from notes, then targeted feedback on the student's text.
+  await page.getByRole('button', { name: /Outline only/ }).click()
   const body = page.getByLabel('Email', { exact: true })
   await expect(body).toHaveValue(/Dear Professor Okafor-Lind/)
   await expect(body).toHaveValue(/What draws me to this research:/)
@@ -143,24 +144,24 @@ test('Alex: profile → discover → explore and compare → prepare outreach, w
   await expect(body).not.toHaveValue(/in order to/)
 
   // The full draft is secondary, explicit, and asks before replacing the student's text.
-  await page.getByRole('button', { name: 'Need a first draft?' }).click()
-  await page.getByRole('button', { name: 'Draft from my notes' }).click()
+  await page.getByRole('button', { name: 'Regenerate draft' }).click()
+  await page.getByRole('button', { name: 'AI revise from notes' }).click()
   await expect(page.getByRole('heading', { name: 'Replace your text with a draft?' })).toBeVisible()
   await page.getByRole('button', { name: 'Keep my text' }).click()
   await expect(body).toHaveValue(/ to prepare\./)
 
-  // Step 4: authenticity checklist gates copying; there's no score.
+  // Step 4: claim checks + short checklist gate copying.
   await page.getByRole('button', { name: 'Review', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Authenticity review' })).toBeVisible()
-  await expect(page.getByText(/%/)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
+  await verifyClaims(page)
   const copy = page.getByRole('button', { name: 'Copy email' })
   await expect(copy).toBeDisabled()
   for (const label of [
-    'The email explains my interest in my own words.',
-    'Every paper or project I mention is accurate, and I only say I read what I actually read.',
-    'My experience is described accurately, without exaggeration.',
-    'My request is clear and respectful, and doesn’t assume there’s an opening.',
-    'I removed generic phrases I wouldn’t actually say.',
+    'Interest sounds like me',
+    'Paper claims are accurate',
+    'Experience isn’t exaggerated',
+    'Ask doesn’t invent an opening',
+    'No stock phrases I’d never say',
   ]) {
     await page.getByLabel(label).check()
   }
@@ -173,11 +174,11 @@ test('Alex: profile → discover → explore and compare → prepare outreach, w
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/^outreach-.*alex-cmu-1\.txt$/)
   expect(await readFile(await download.path(), 'utf-8')).toContain(' to prepare.')
-  await expect(page.getByText('ResearchMatch never sends email.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Never sends email', { exact: false })).toBeVisible()
 
   // Everything survives a refresh: step, notes, text and saved researchers.
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Authenticity review' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
   await expect(page.getByText(/ to prepare\./)).toBeVisible()
   await page.getByRole('button', { name: /Your motivation/ }).click()
   await expect(page.getByLabel('What would you like to learn or contribute?')).toHaveValue('learn how to design human evaluation studies')
@@ -189,15 +190,12 @@ test('drafting from notes needs the student’s own motivation first', async ({ 
   await openProfile(page, 'Prof. Leah Abernathy')
   await prepareOutreach(page)
   await page.getByRole('button', { name: /Write/ }).click()
-  await page.getByRole('button', { name: 'Need a first draft?' }).click()
-  await expect(page.getByText('First, write what interests you about this research.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Draft from my notes' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'AI revise from my notes' }).click()
+  await expect(page.getByRole('heading', { name: 'In your own words' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Go to your notes' }).click()
   await writeMotivation(page)
   await page.getByRole('button', { name: 'Start writing' }).click()
-  await page.getByRole('button', { name: 'Need a first draft?' }).click()
-  await page.getByRole('button', { name: 'Draft from my notes' }).click()
+  await page.getByRole('button', { name: 'AI revise from my notes' }).click()
   const body = page.getByLabel('Email', { exact: true })
   await expect(body).toHaveValue(/Dear Professor Abernathy/)
   await expect(body).toHaveValue(/how readers decide whether to trust an LLM-written summary/)
@@ -212,8 +210,8 @@ test('draft failure keeps the student’s notes and text', async ({ page }) => {
   await page.getByRole('button', { name: /Your motivation/ }).click()
   await writeMotivation(page)
   await page.getByRole('button', { name: 'Start writing' }).click()
-  await page.getByRole('button', { name: 'Need a first draft?' }).click()
-  await page.getByRole('button', { name: 'Draft from my notes' }).click()
+  await page.getByRole('button', { name: 'Regenerate draft' }).click()
+  await page.getByRole('button', { name: 'AI revise from notes' }).click()
   await expect(page.getByText('The draft couldn’t be written.')).toBeVisible()
   await page.getByRole('button', { name: /Your motivation/ }).click()
   await expect(page.getByLabel('What would you like to learn or contribute?')).toHaveValue('learn how to design human evaluation studies')
@@ -232,10 +230,11 @@ test('clipboard failure is reported honestly', async ({ page }) => {
   await page.getByRole('button', { name: /Write/ }).click()
   await page.getByLabel('Email', { exact: true }).fill('Dear Professor Okafor-Lind,\n\nMy own words.\n\nAlex Morgan')
   await page.getByRole('button', { name: /Review/ }).first().click()
-  await expect(page.getByRole('heading', { name: 'Authenticity review' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
+  await verifyClaims(page)
   for (const box of await page.locator('.review-checks input[type="checkbox"]').all()) await box.check()
   await page.getByRole('button', { name: 'Copy email' }).click()
-  await expect(page.getByText(/Couldn’t copy automatically/)).toBeVisible()
+  await expect(page.getByText(/Copy failed/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copied' })).toHaveCount(0)
 })
 

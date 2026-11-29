@@ -254,6 +254,7 @@ class EmailDraft(ApiModel):
     body: str
     created_at: str
     mode: Mode = "live"
+    suggestions: list[str] = []
 
 
 class Health(ApiModel):

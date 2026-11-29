@@ -111,6 +111,8 @@ export interface EmailDraft {
   body: string
   createdAt: string
   mode: Mode
+  /** Concrete prompts for detail the student could add; never invented facts. */
+  suggestions?: string[]
 }
 
 export type JobStatus = 'queued' | 'searching' | 'organizing' | 'complete' | 'partial' | 'failed' | 'cancelled'

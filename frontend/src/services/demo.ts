@@ -282,6 +282,10 @@ export function sampleDraft(request: DraftRequest, candidate: Candidate, profile
   ]
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
+  const suggestions: string[] = []
+  if (!motivation.connection.trim()) suggestions.push('Add how this work connects to a class, project, or goal of yours.')
+  if (!motivation.contribute.trim()) suggestions.push('Say what you’d like to learn or help with, even if you’re still early.')
+  if (topic && !request.readTitles.includes(topic)) suggestions.push('Name one concrete detail from the topic that made you write.')
   return {
     id: randomId('demo-draft'),
     candidateId: candidate.id,
@@ -290,5 +294,6 @@ export function sampleDraft(request: DraftRequest, candidate: Candidate, profile
     body,
     createdAt: nowIso(),
     mode: 'demo',
+    suggestions: suggestions.slice(0, 3),
   }
 }

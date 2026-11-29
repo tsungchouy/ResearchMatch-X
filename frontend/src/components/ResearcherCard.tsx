@@ -2,10 +2,11 @@ import { useId, useState } from 'react'
 import { ArrowUpRight, Bookmark, BookmarkCheck, ChevronDown, CircleCheck, CircleDashed, Columns3, Undo2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link } from 'react-router'
-import { displayName, FIT_LABEL, shortSchool, sourceKind } from '../lib/format'
+import { displayName, shortSchool, sourceKind } from '../lib/format'
 import { evidenceSignals } from '../lib/ranking'
 import type { Candidate, Experience } from '../types/api'
 import { EvidenceTag } from './EvidenceTag'
+import { MatchScoreBadge } from './MatchScore'
 import { RecruitmentBadge } from './RecruitmentBadge'
 import { SourceChips } from './SourceChips'
 
@@ -99,27 +100,12 @@ export function ResearcherCard({
         </ul>
       )}
 
-      {first && (
-        <div className="r-card__why">
-          <p className="r-card__why-label">Why you might consider them</p>
-          <p className="r-card__why-text">{first.text}</p>
-        </div>
-      )}
-
-      <ul className="signal-list" aria-label="Evidence at a glance">
-        <li className="signal signal--fit">{FIT_LABEL[candidate.fitLevel]}</li>
-        {signals.map((signal) => (
-          <li key={signal.label} className={`signal${signal.present ? '' : ' signal--absent'}`}>
-            {signal.present ? <CircleCheck size={13} aria-hidden="true" /> : <CircleDashed size={13} aria-hidden="true" />}
-            {signal.label}
-          </li>
-        ))}
-      </ul>
-
-      <div className="r-card__status">
+      <div className="r-card__score-row">
+        <MatchScoreBadge candidate={candidate} details />
         <RecruitmentBadge status={candidate.recruitment} />
-        <span className="r-card__status-note">{candidate.recruitment === 'unknown' ? 'Research fit doesn’t confirm an opening.' : candidate.recruitmentExplanation}</span>
       </div>
+
+      {first && <p className="r-card__why-text">{first.text}</p>}
 
       <AnimatePresence initial={false}>
         {open && (
@@ -132,6 +118,14 @@ export function ResearcherCard({
             transition={{ duration: 0.24, ease: [0.2, 0.7, 0.2, 1] }}
           >
             <div className="r-card__more-inner">
+              <ul className="signal-list" aria-label="Evidence at a glance">
+                {signals.map((signal) => (
+                  <li key={signal.label} className={`signal${signal.present ? '' : ' signal--absent'}`}>
+                    {signal.present ? <CircleCheck size={13} aria-hidden="true" /> : <CircleDashed size={13} aria-hidden="true" />}
+                    {signal.label}
+                  </li>
+                ))}
+              </ul>
               <h4 className="mini-title">How this connects to you</h4>
               <ul className="reason-list">
                 {[first, ...rest].filter(Boolean).map((reason) => {
