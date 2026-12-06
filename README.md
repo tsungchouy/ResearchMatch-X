@@ -6,6 +6,64 @@ A course prototype (CMU 05-318/518, Human-AI Interaction) that helps an undergra
 
 This is a **research discovery workspace**, not an AI email generator. Recommendations stay source-backed; recruitment uncertainty stays visible; a human review gate comes before the outreach workspace; the app never sends mail.
 
+## Course submission (05-318/518 final project, Option A)
+
+| | |
+| --- | --- |
+| **Demo video (unlisted)** | <https://youtu.be/-xcr7-fmv0g> |
+| **Paper** | [`05318 Final Report.pdf`](05318%20Final%20Report.pdf), *ResearchMatch: Source-Grounded, Student-Led Discovery of Undergraduate Research Opportunities* |
+| **Code** | <https://github.com/tsungchouy/ResearchMatch-X> (the Canvas zip is a copy of this repository) |
+| **Team** | David Yang, Bob Yang, Zhiqi Lin |
+| **Version described in the paper** | commit `556b24a`. Later commits add only the report PDF and this README. |
+
+Fastest way to see the app: follow [Install](#install-from-a-clean-directory) and [Run](#run-two-processes), then click **Demo version** in the header. Demo mode needs no API key.
+
+### What is where
+
+| Path | Contents |
+| --- | --- |
+| `README.md` | This file: submission links, setup, dependencies, environment variables, Demo and Live usage, tests, prompt locations. |
+| `05318 Final Report.pdf` | The final paper. |
+| `backend/` | FastAPI API (Python). `app/routes/` holds the HTTP endpoints (profile, search, draft, assist). `app/services/` holds the OpenAI gateway, résumé extraction and OCR, per-university search, source and recruitment validation (`matching.py`), drafting and writing feedback. `app/store.py` is the in-memory session store. |
+| `backend/tests/` | pytest suite, plus an OpenAI response stub and stub server used by the end-to-end tests. |
+| `backend/.env.example` | Configuration template. No API key is included in the repository or the zip. |
+| `frontend/` | React + TypeScript + Vite web app (plain CSS, no UI framework). |
+| `frontend/src/` | `pages/` (Discover, Researcher, Compare, Saved, Outreach, Tracker, Profile), `components/`, `state/` (Context + reducer, browser persistence, tracker), `services/` (`live.ts` and `demo.ts` adapters), `lib/` (`ranking.ts` match score, `writing.ts` writing checks, `claims.ts` claim flags), `fixtures/demo.ts` (fictional Demo data). |
+| `frontend/tests/e2e/` | Playwright end-to-end specs. |
+| `DEMO_GUIDE.md` | Step-by-step Demo walkthrough with the sample student Alex. |
+| `FEEDBACK_RESPONSE.md` | How the Phase 2 redesign responds to the midterm critique. |
+| `docs/system-logic-and-reflection.md` | System logic mapped to the course's HAI concepts (errors, explainability, trust, privacy, limitations). |
+| `docs/frontend-prompts.md`, `docs/frontend-redesign.md` | Briefs and notes from the October frontend refresh (earlier layout). |
+| `docs/screenshots/` | Screenshots of the earlier layout. |
+| `.cursor/rules/sparse-ui.mdc` | Project rule the Cursor coding assistant applied to every request. |
+
+### Where the prompts are
+
+The application prompts are constants in the backend source:
+
+| Model call | File | Name |
+| --- | --- | --- |
+| Résumé → structured profile | `backend/app/services/profile.py` | `EXTRACT_INSTRUCTIONS` |
+| Per-university web search | `backend/app/services/search.py` | `SEARCH_INSTRUCTIONS` |
+| Organize search notes into candidates | `backend/app/services/search.py` | `ORGANIZE_INSTRUCTIONS` |
+| Revise the student's notes into a draft | `backend/app/services/draft.py` | `DRAFT_INSTRUCTIONS` |
+| Writing feedback (clarity, concise, grammar, tone) | `backend/app/services/assist.py` | `assist_instructions()` |
+| Prompt-injection guard, appended to calls and to the schema-repair retry | `backend/app/services/openai_client.py` | `DATA_GUARD` |
+
+Appendix A of the paper reproduces these prompts. Development prompts: `docs/frontend-prompts.md` and `.cursor/rules/sparse-ui.mdc`; Appendix B of the paper summarizes the other coding-assistant tasks.
+
+### Data
+
+This is an Option A submission, so there is no study dataset in the zip. Demo mode runs on fictional researchers, labs and sources in `frontend/src/fixtures/demo.ts`. The five-person pilot's ratings and observations are reported in Appendix C of the paper; participants used their own résumés, and those résumés are not included. The Phase 2 walkthroughs were not systematically recorded, so there is no data from them.
+
+### Building the submission zip
+
+From the repository root, `git archive` packs exactly the tracked files (no `node_modules`, virtualenvs, `.env` or build output):
+
+```bash
+git archive --format=zip --prefix=ResearchMatch-X/ -o ResearchMatch-X.zip HEAD
+```
+
 Two modes, always labeled in the header:
 
 - **Demo · Sample data** — works with no API key. Uses clearly fictional people, labs and sources (every source says "Sample source — not a live university page"). No resume is analyzed and no live search runs.
@@ -17,7 +75,7 @@ The app never sends email or guesses professor addresses. The current workflow i
 
 - **Navigation:** Discover, Saved Researchers, Outreach Workspace, My Research Profile — plus a journey strip (Research profile → Discover → Explore & compare → Prepare outreach). State is preserved when switching pages.
 - **Profile provenance:** labels distinguish resume-extracted, AI-suggested (accepted by you), and student-edited fields. Primary CTA: **Discover researchers**.
-- **Discover:** curated cards with expandable explanations; no match percentage. Refine only reorders by interest / skills / student-involvement priorities.
+- **Discover:** curated cards with expandable explanations and a match score computed deterministically from sourced signals (`frontend/src/lib/ranking.ts`). **Why** expands the score into its parts; the score excludes recruitment status and is not admission odds. Refine only reorders by interest / skills / student-involvement priorities.
 - **Researcher profile (A–G):** overview, why-you, research & publications, student involvement (never assumes co-authors are students; empty copy is exact), AI-suggested contributions, recruitment status (four values only), sources & evidence.
 - **Compare:** 2–3 researchers side by side; never declares a winner.
 - **Outreach workspace:** (1) research prep, (2) motivation in the student’s own words, (3) guided writing with targeted assist actions — full draft only via an explicit secondary control that uses those notes, (4) authenticity checklist. No AI-text detector, no authenticity %, no auto-send, no mass outreach.
@@ -25,19 +83,6 @@ The app never sends email or guesses professor addresses. The current workflow i
 Visual direction: light academic canvas (`#F7F7F4`), ink / navy / teal accents, Newsreader (serif) headings and Geist body, glass only on chrome (nav, toolbar, trays, dialogs) with CSS fallbacks and reduced-motion support. See [FEEDBACK_RESPONSE.md](FEEDBACK_RESPONSE.md) and [DEMO_GUIDE.md](DEMO_GUIDE.md).
 
 Existing Live/Demo adapters, source validation, draft protection and browser storage remain in place. Older notes in [docs/frontend-redesign.md](docs/frontend-redesign.md) describe a prior light-blue layout; the Phase 2 UI above is current.
-
-## Repository layout
-
-```
-backend/            FastAPI app (Python)
-  app/              routes, services (OpenAI gateway, profile, search, matching, draft, assist), in-memory store
-  tests/            pytest suite, OpenAI response stub + stub server for e2e
-frontend/           React + TypeScript + Vite (plain CSS tokens, no UI framework)
-  src/              pages, components, state (Context + useReducer), live/demo service adapters
-  tests/e2e/        Playwright specs
-FEEDBACK_RESPONSE.md
-DEMO_GUIDE.md
-```
 
 ## Requirements
 
@@ -47,7 +92,7 @@ Verified with **Node 24.19.0** and **Python 3.12.14** on macOS. The current Reac
 
 ```bash
 git clone https://github.com/tsungchouy/ResearchMatch-X.git
-cd researchmatch-x
+cd ResearchMatch-X
 
 # Backend
 cd backend
@@ -101,7 +146,7 @@ Frontend: `API_PROXY_TARGET` (dev server only) proxies `/api` somewhere other th
 
 For a scripted student walkthrough, use [DEMO_GUIDE.md](DEMO_GUIDE.md). Short version:
 
-1. On **My Research Profile**, choose a sample student (start with **Alex · Statistics & ML**).
+1. Click **Demo version** in the header (confirm if asked); the header then shows **Demo · Sample data**. On **My Research Profile**, choose a sample student (start with **Alex · Statistics & ML**).
 2. Edit anything, tick "I have reviewed my background and preferences.", then **Discover researchers**.
 3. Open profiles, save / compare researchers, then **Prepare outreach** (human review gate).
 4. Complete research prep → own-words motivation → write (assist tools; optional draft from notes) → authenticity review.
@@ -148,15 +193,15 @@ PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run test:e2e
 
 The specs live in `frontend/tests/e2e/` so they resolve the frontend's `node_modules`.
 
-### Results (Phase 2 verification)
+### Results (final commit `556b24a`, re-run 2026-12-06; reported in §4.2 of the paper)
 
 | Suite | Result |
 | --- | --- |
-| Backend pytest | 35 passed (URL/domain rules, sourced publications & student evidence, contribution checks, draft requires student motivation, assist returns only spans from the student’s text, session/profile guards, partial/failed/cancel/retry, PDF/OCR, gateway shape via mock transport) |
-| Frontend lint (oxlint) | clean |
-| TypeScript + Vite build | clean (chunk-size warning: main JS ~647 kB) |
-| Vitest | 36 passed (reducer/session/tracker + writing helpers) |
-| Playwright | 19 passed (Alex full journey without a key; draft/motivation gates; clipboard/draft failure honesty; partial failure + retry; cancel; profile edit / saved survival; validation focus; route guards + refresh; Live not configured; Live wiring against the OpenAI stub; mobile tab bar + upload validation; tracker save → status → reload; Start over keeps tracker; light theme under dark OS preference, screenshots, 320 px reflow, reduced motion) |
+| Backend pytest | 35 of 36 passed (URL/domain rules, sourced publications & student evidence, recruitment downgrades, draft requires student motivation, assist returns only spans from the student’s text, session/profile guards, partial/failed/cancel/retry, PDF/OCR, gateway shape via mock transport). The failing test expects a profile-confirmation request from a different session to be rejected; the final commit's session-recovery change instead re-creates the profile from the submitted data in the requesting session. |
+| Vitest | 43 of 43 passed (reducer, session persistence, tracker, writing helpers, claim flags, match score) |
+| Playwright (Chromium) | 19 of 19 passed (full Demo journey without a key; motivation and draft gates; clipboard/draft failure reporting; partial failure + retry; cancel; route guards + refresh; Live not configured; Live wiring against the OpenAI stub; mobile layout; tracker; 320 px reflow; reduced motion) |
+
+These tests use stubs and fixtures; they do not measure the quality of real model outputs.
 
 Desktop and mobile screens were captured by the appearance e2e suite under `frontend/test-results/`. No professor validation study was run for this redesign.
 
@@ -178,7 +223,8 @@ The following real-provider checks were recorded by the existing project before 
 - Demo writing checks (generic language, references, structure) are rule-based; Live assist uses the model but still only suggests spans already present in the student’s text.
 - Draft-from-notes needs a researcher still present in a current search job. Saved-only researchers get a clear message, Discover link, and full local outline/checks; Live AI draft is blocked until Discover is run again.
 - Main frontend bundle may still exceed 500 kB minified after route code-splitting (build warning).
-- No user evaluation or professor validation of this design was performed.
+- The final (Phase 2) design has not been systematically evaluated: the five-person pilot used an intermediate version, and the ten Phase 2 walkthroughs were informal and not recorded. No professor validation was performed.
+- One backend test fails at the final commit (see Tests).
 - Phase 2 Live wiring is verified against the local OpenAI stub. A real-provider CMU-only smoke was not re-run for the new publication / student-evidence / assist schemas in this pass.
 
 ## Deployment
