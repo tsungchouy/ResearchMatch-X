@@ -14,7 +14,7 @@ This is a **research discovery workspace**, not an AI email generator. Recommend
 | **Paper** | [`05318 Final Report.pdf`](05318%20Final%20Report.pdf), *ResearchMatch: Source-Grounded, Student-Led Discovery of Undergraduate Research Opportunities* |
 | **Code** | <https://github.com/tsungchouy/ResearchMatch-X> (the Canvas zip is a copy of this repository) |
 | **Team** | David Yang, Bob Yang, Zhiqi Lin |
-| **Version described in the paper** | commit `556b24a`. Later commits add only the report PDF and this README. |
+| **Version described in the paper** | commit `556b24a`. Later commits add only the report PDF, the `prompts/` records and this README; the application code is unchanged. |
 
 Fastest way to see the app: follow [Install](#install-from-a-clean-directory) and [Run](#run-two-processes), then click **Demo version** in the header. Demo mode needs no API key.
 
@@ -24,6 +24,8 @@ Fastest way to see the app: follow [Install](#install-from-a-clean-directory) an
 | --- | --- |
 | `README.md` | This file: submission links, setup, dependencies, environment variables, Demo and Live usage, tests, prompt locations. |
 | `05318 Final Report.pdf` | The final paper. |
+| `prompts/application-prompts.md` | Every prompt the app sends to the language model, with its input template (Appendix A of the paper), generated verbatim from `backend/app/services/`. |
+| `prompts/report-prompts.md` | Development prompts given to AI coding assistants: the original prototype specification (translated into English) and the briefs behind later commits. |
 | `backend/` | FastAPI API (Python). `app/routes/` holds the HTTP endpoints (profile, search, draft, assist). `app/services/` holds the OpenAI gateway, résumé extraction and OCR, per-university search, source and recruitment validation (`matching.py`), drafting and writing feedback. `app/store.py` is the in-memory session store. |
 | `backend/tests/` | pytest suite, plus an OpenAI response stub and stub server used by the end-to-end tests. |
 | `backend/.env.example` | Configuration template. No API key is included in the repository or the zip. |
@@ -39,7 +41,7 @@ Fastest way to see the app: follow [Install](#install-from-a-clean-directory) an
 
 ### Where the prompts are
 
-The application prompts are constants in the backend source:
+All application prompts and their input templates are collected in [`prompts/application-prompts.md`](prompts/application-prompts.md). In the source they are constants in the backend:
 
 | Model call | File | Name |
 | --- | --- | --- |
@@ -50,7 +52,7 @@ The application prompts are constants in the backend source:
 | Writing feedback (clarity, concise, grammar, tone) | `backend/app/services/assist.py` | `assist_instructions()` |
 | Prompt-injection guard, appended to calls and to the schema-repair retry | `backend/app/services/openai_client.py` | `DATA_GUARD` |
 
-Appendix A of the paper reproduces these prompts. Development prompts: `docs/frontend-prompts.md` and `.cursor/rules/sparse-ui.mdc`; Appendix B of the paper summarizes the other coding-assistant tasks.
+Appendix A of the paper reproduces these prompts. Development prompts: [`prompts/report-prompts.md`](prompts/report-prompts.md) (original prototype specification and later briefs), `docs/frontend-prompts.md` (October frontend refresh) and `.cursor/rules/sparse-ui.mdc`; Appendix B of the paper describes them.
 
 ### Data
 
