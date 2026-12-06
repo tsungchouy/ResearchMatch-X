@@ -11,8 +11,8 @@ This is a **research discovery workspace**, not an AI email generator. Recommend
 | | |
 | --- | --- |
 | **Demo video (unlisted)** | <https://youtu.be/-xcr7-fmv0g> |
-| **Paper** | [`05318 Final Report.pdf`](05318%20Final%20Report.pdf), *ResearchMatch: Source-Grounded, Student-Led Discovery of Undergraduate Research Opportunities* |
-| **Code** | <https://github.com/tsungchouy/ResearchMatch-X> (the Canvas zip is a copy of this repository) |
+| **Paper** | [`05318 Final Report.pdf`](05318%20Final%20Report.pdf) |
+| **Code** | <https://github.com/tsungchouy/ResearchMatch-X> |
 | **Team** | David Yang, Bob Yang, Zhiqi Lin |
 | **Version described in the paper** | commit `556b24a`. Later commits add only the report PDF, the `prompts/` records and this README; the application code is unchanged. |
 
