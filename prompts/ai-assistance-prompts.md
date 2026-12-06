@@ -1,9 +1,10 @@
-# ResearchMatch — development prompts
+# ResearchMatch — AI assistance prompts (development and writing)
 
-This file records the prompts our team gave to AI coding assistants (Cursor, Claude Code, Codex) while building ResearchMatch. It complements [`application-prompts.md`](application-prompts.md), which holds the prompts the app itself sends to the language model.
+This file records the prompts our team gave to AI assistants while building ResearchMatch and writing the final report. It complements [`application-prompts.md`](application-prompts.md), which holds the prompts the app itself sends to the language model.
 
-- **Part 1** is the original prototype specification (v2.0, 2026-10-17), handed to the coding assistants as a single brief. The original was written mostly in Chinese; it is translated into English here with the content unchanged. The developer instructions in §0, the UI copy, and all code blocks were already in English and are kept verbatim.
+- **Part 1** is the original prototype specification (v2.0, 2026-10-17), handed to the AI coding assistants (Cursor, Claude Code, Codex) as a single brief. The original was written mostly in Chinese; it is translated into English here with the content unchanged. The developer instructions in §0, the UI copy, and all code blocks were already in English and are kept verbatim.
 - **Part 2** holds the prompts behind Bob Yang's (`chunyiy`) later commits. The original chat mixed Chinese and English; the wording is cleaned into concise English prompts.
+- **Part 3** holds the prompts we gave Claude (claude.ai) to draft and revise the final report, in the order sent. The originals were written in Chinese and are translated into English with the content unchanged; English passages inside them are kept verbatim.
 
 Part 1 describes the October prototype. Later versions changed some of its decisions (for example, the Phase 2 app adds OCR, a deterministic match score with a breakdown, and glass-effect chrome). The report (§3) describes how the system changed across versions.
 
@@ -758,3 +759,202 @@ The user briefs that directed later rounds of AI coding assistance on ResearchMa
 > Check the repository history to determine whether post-submission changes could cause the graded code and submitted commit to differ. Do not rewrite or delete history; identify the relevant commit hashes and explain how to verify the submitted version.
 
 > Explain how to check the current Git commit from Colab and how to use Colab revision history to compare required submission and final-submission cells against the original template.
+
+---
+
+## Part 3 — Prompts for drafting and revising the final report (Claude)
+
+All five prompts were sent in one claude.ai conversation on 2026-12-06. Attachments are listed in brackets. The Overleaf sharing token in Prompt 2 is redacted because it grants edit access. The original numbering inside Prompt 2 (section I jumps from item 5 to item 9) is kept as sent.
+
+Not included here: prompts used to edit the presentation slides.
+
+### Prompt 1: first draft
+
+[Attachments: `Research-X_05-318_518_HAII_Final_Presentation.pdf`, `Project_Instructions-HAII-Fall_2026_1.pdf`]
+
+```text
+https://github.com/tsungchouy/ResearchMatch-X
+
+Based on this final project instruction, this repo and the final presentation, write the final report for me using the required LaTeX template.
+```
+
+### Prompt 2: revision brief
+
+```text
+Edit this Overleaf document directly according to the following.
+https://www.overleaf.com/project/6b133cdf138a1e6f4c104f45/share#[REDACTED]
+
+Complete the revisions based on the existing report, the rubric, the Project Instructions and the project source code; do not just give suggestions. Prioritize revising the paper and the related submission documents; do not change the application's functionality just to match the paper.
+
+Goal: meet the rubric requirements, clarify the evaluation and the version timeline, make every conclusion match the actual evidence, and improve the English. Keep reasonable existing content; there is no need to rewrite the whole paper.
+
+I. Factual and evidence boundaries that must be respected
+
+1. The project is Option A: Build a human-centered AI application.
+2. The first version had a five-person formative pilot, whose data is in Appendix C. Keep this data and its attribution; do not present it as Phase 2 results.
+3. Phase 2 had 10 participants: 6 undergraduates and 4 graduate students.
+4. Phase 2 used Live mode, and participants used their own résumés.
+5. Phase 2 was not systematically recorded, so it can only be described as informal user walkthroughs; it cannot support quantitative results or a formal thematic analysis.
+9. Do not guess facts that were not recorded or cannot be verified from the source code. Where narrowing the wording solves the problem, edit directly; list genuinely missing material in the final summary of changes.
+
+II. Rewrite the evaluation so that methods, results and versions are clearly related
+
+1. Add a method description for the first-version five-person pilot.
+   Based on the existing material, state the version tested, participant background, tasks, testing mode, recording method, rating method, and how the observations were summarized into Appendix C.
+   Add recruitment method, session length, how much the facilitator helped, how severity was rated, etc. only where there is evidence.
+
+2. Rewrite the current §4.4 Phase 2 user walkthrough.
+   It must state clearly:
+   - 10 participants: 6 undergraduates and 4 graduate students.
+   - Live mode + participants' own résumés.
+   - Participants were asked to explore research opportunities, choose a researcher/lab of interest, and use the outreach workflow.
+   - These walkthroughs were not systematically recorded or analyzed.
+   - Therefore these sessions are not used to support effect claims such as task success, usability improvement, trust calibration improvement or writing ownership improvement.
+   - The five-point ratings and think-aloud counts that follow all come from the first-version five-person pilot.
+
+   The following English can be used as a basis and adapted to the context:
+   "We also conducted informal walkthroughs of the Phase 2 prototype with 10 students: six undergraduates and four graduate students. Participants used Live mode with their own résumés and were asked to explore research opportunities, select a researcher or lab of interest, and work through the outreach workflow. These sessions were not systematically recorded or analyzed, so we do not use them to estimate task success or the effects of the redesign. The ratings and think-aloud observations reported below come exclusively from the five-person first-version pilot."
+
+   Do not turn "were asked to complete a task" into "everyone completed the task successfully".
+
+3. In the limitations, state that Phase 2 lacks systematic records and that the effects of the final redesign have not been systematically evaluated.
+4. Check the abstract, results, discussion and conclusion (if any) to make sure they do not mix data from the two rounds or overstate the Phase 2 evidence.
+
+III. Clarify the version timeline
+
+Check §3.1, Table 1, §3.5, §4.3–4.5 and Appendix C:
+
+- The first version is currently described as profile → ranked matches → AI-generated email, but the first-version pilot already involved notes-first, reading confirmation and motivation. Explain this clearly based on the actual version records.
+- Distinguish the initial prototype, the milestone version, the five-person pilot version and Phase 2, and avoid using "first version" inconsistently.
+- State clearly when features such as the transparent score, notes-first and the review gate existed and when they changed.
+- Verify the October 18, 2026 smoke test date and the corresponding version. Do not change it to another date on your own.
+- Do not invent version history that does not exist to make the narrative smoother.
+
+IV. Narrow claims that go beyond the evidence
+
+Check sentence by sentence whether "design intent", "technical constraints", "observations" and "empirically demonstrated effects" are being conflated.
+
+Key edits:
+
+1. "The most effective ownership decisions…"
+   There is no comparative evidence; change to main design choices or intended mechanisms.
+
+2. "Limiting assist suggestions to spans already in the email prevents the AI from adding new biography."
+   This causal claim does not hold: the original span existing does not mean the replacement will not add new facts.
+   Distinguish:
+   - exact-span matching limits where edits can be made;
+   - the prompt forbids adding facts;
+   - neither guarantees the factual consistency of the replacement.
+
+3. "returns fewer candidates than a plain LLM would"
+   There is no baseline comparison; delete the comparison and change it to "validators can remove candidates with insufficient supporting evidence".
+
+4. "most recruitment labels are unknown"
+   Unless there are broader records, limit this to the three results of the CMU smoke test reported in the paper.
+
+5. "matches how students actually reason"
+   Without direct evidence, change it to the design motivation or the inspectability the system provides.
+
+6. Do not treat participants' perceived trust ratings as objective accuracy.
+7. Do not generalize one manual check of three candidates to the reliability of the whole system.
+8. Do not claim the redesign improved ownership, calibration or usability unless there is corresponding data.
+
+V. Distinguish source provenance from factual verification
+
+Check wording such as Verified source, verified evidence and grounded:
+
+- URL, domain and source-reference validation check the source and the citation structure.
+- They cannot automatically prove that a page's content actually supports each generated claim.
+- State clearly that only the smoke test described in the paper involved manual semantic checking, unless other records exist.
+- If Verified source is an actual UI label, it can stay, but its meaning and limits must be explained.
+- Prompt injection mitigation must not be described as fully solving prompt injection either.
+
+VI. Make clear how pilot feedback shaped the final design
+
+Organize the existing evidence, adding a short table if needed:
+pilot finding → design response → remaining limitation.
+
+For example:
+- Confusion about the match score → added components and a Why panel.
+- Draft tone too formal → describe the drafting/feedback changes according to the actual implementation.
+- Supporting passages hard to locate on source pages → if unresolved, list it clearly as a limitation.
+- Unclear how detailed the notes need to be → describe the actual change; if nothing changed, keep it as an unresolved issue.
+
+Distinguish what is implemented, partially mitigated and future work. Do not present planned features as completed, and do not conflate midterm feedback with pilot findings.
+
+VII. Clarify Method and privacy
+
+Verify against the code and existing material, and add:
+
+1. The models and related configuration used by each kind of model call in the final version. Do not let the gpt-5-mini from the early smoke test stand for the final configuration.
+2. The three universities actually supported now.
+3. Whether the Table 2 weights are a heuristic set by the team or validated with data; if not validated, say so explicitly.
+4. Which résumé information, student input and email content is sent to the external API.
+5. Whether contact information is handled before sending, after generation, or at both stages.
+6. The boundaries between not storing the original PDF, the server-side session, browser localStorage and processing by the external model.
+
+Do not add privacy guarantees that the source code or records do not support.
+
+VIII. Complete the prompt disclosure
+
+The Instructions require that the full prompts for any use of a generative/foundation model be included in the final submission.
+
+Check and handle:
+
+- The complete application prompts in Appendix A.
+- Whether places such as A.4 and A.5 only summarize the input and lack the actual input templates.
+- Appendix B is currently a summary of coding-assistant tasks and cannot replace the full prompts.
+- The prompts used to edit the report and the slides must also be disclosed.
+
+If the original records are accessible, put the full prompts in a clearly named prompts/ or docs/ folder in the zip, and give the exact paths in the README and the paper's appendix. They do not all need to go into the main text.
+
+IX. Language, structure and formatting
+
+1. Keep natural, accurate, formal academic English.
+2. Change colloquial expressions such as "where the prototype ended up" into more precise academic wording.
+3. When describing existing tools, avoid overly absolute "do not" statements; describe their main function or the specific difference this project focuses on, and make sure the citations support it.
+4. Keep the main text at 4–8 pages in ACM two-column format; references and appendices do not count toward the main text.
+5. Keep and improve the Work Division. Where there is evidence, add who did the user testing, analysis and paper writing; do not invent contributions.
+6. If existing screenshots are available and space allows, an annotated figure of the actual interface may be added; this is optional.
+7. Keep the original ratings and the correct means in Appendix C; do not change data to fit the narrative.
+8. Recompile and check every page; fix overflow, tables that are too small, citation errors, broken links and layout problems.
+
+X. Check the submission materials
+
+If you can access the zip, README and video to be submitted, verify that:
+
+- The zip contains the code and resources needed to run the app.
+- The top-level README gives complete installation steps, dependencies, Demo/Live usage and the location of the prompts.
+- Demo runs without an API key.
+- The video URL appears in both the paper and the README.
+- The video is unlisted and accessible.
+- The video shows the complete interaction and explains verbally how course concepts shaped the design and how the pilot changed the design.
+
+Mark anything you cannot access as "not verified"; do not claim it passed. Do not publish, send or submit the assignment on your own.
+
+When done, provide:
+1. A short list of changes.
+2. Facts, prompt records and submission materials that are still missing or could not be verified.
+
+Finish every revision that can be made from the available information first, then report the remaining issues.
+```
+
+### Prompt 3: switch from Overleaf to the pasted source
+
+[Attachment: the LaTeX source of the report at that point, as a text file]
+
+```text
+No, just generate the LaTeX code directly, using the version below as the base.
+```
+
+### Prompt 4: fix the references
+
+```text
+This is what the code you just gave me exported; the references are all broken.
+```
+
+### Prompt 5: page breaks in the appendix
+
+```text
+In the appendix, don't split code chunks across two pages, and don't separate headings from their body text across pages either.
+```
