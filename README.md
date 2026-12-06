@@ -25,7 +25,7 @@ Fastest way to see the app: follow [Install](#install-from-a-clean-directory) an
 | `README.md` | This file: submission links, setup, dependencies, environment variables, Demo and Live usage, tests, prompt locations. |
 | `05318 Final Report.pdf` | The final paper. |
 | `prompts/application-prompts.md` | Every prompt the app sends to the language model, with its input template (Appendix A of the paper), generated verbatim from `backend/app/services/`. |
-| `prompts/ai-assistance-prompts.md` | Prompts given to AI assistants: the original prototype specification and the briefs behind later commits (coding assistants), and the prompts used to draft and revise the final report (Claude). Translated into English where the originals were in Chinese. |
+| `prompts/ai-assistance-prompts.md` | Prompts given to AI assistants: the original prototype specification and the briefs behind later commits (coding assistants), and the prompts used to draft and revise the final report (Claude). |
 | `backend/` | FastAPI API (Python). `app/routes/` holds the HTTP endpoints (profile, search, draft, assist). `app/services/` holds the OpenAI gateway, résumé extraction and OCR, per-university search, source and recruitment validation (`matching.py`), drafting and writing feedback. `app/store.py` is the in-memory session store. |
 | `backend/tests/` | pytest suite, plus an OpenAI response stub and stub server used by the end-to-end tests. |
 | `backend/.env.example` | Configuration template. No API key is included in the repository or the zip. |
